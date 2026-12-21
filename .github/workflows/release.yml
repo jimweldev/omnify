@@ -1,0 +1,53 @@
+# Builds the Windows installer, signs it for the updater, and publishes a
+# GitHub release with latest.json, which installed apps check for updates.
+#
+# To release: bump "version" in src-tauri/tauri.conf.json (and package.json /
+# Cargo.toml to match), commit, then push a tag with the same version:
+#   git tag v0.2.0
+#   git push origin v0.2.0
+#
+# Needs repository secrets TAURI_SIGNING_PRIVATE_KEY (the content of
+# ~/.tauri/omnify.key) and TAURI_SIGNING_PRIVATE_KEY_PASSWORD (empty if the
+# key has no password).
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  publish:
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: v__VERSION__
+          releaseName: omnify v__VERSION__
+          releaseBody: Download the setup.exe below to install. Installed copies update themselves.
+          # Published (not draft) so releases/latest/download/latest.json serves it.
+          releaseDraft: false
+          prerelease: false
+          uploadUpdaterJson: true
