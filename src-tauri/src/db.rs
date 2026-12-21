@@ -97,6 +97,22 @@ const MIGRATION_7_TODO_STATUS: &str = "
     UPDATE todos SET status = 'done' WHERE done = 1;
 ";
 
+/// Secrets for the Vault screen. `secret` and `notes` hold base64 text
+/// encrypted with Windows DPAPI (see vault.rs), never plain text.
+const MIGRATION_8_CREATE_VAULT: &str = "
+    CREATE TABLE vault_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL DEFAULT 'password',
+        title TEXT NOT NULL,
+        username TEXT,
+        url TEXT,
+        secret TEXT NOT NULL,
+        notes TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+    );
+";
+
 pub fn migrations() -> Vec<Migration> {
     vec![
         Migration {
@@ -139,6 +155,12 @@ pub fn migrations() -> Vec<Migration> {
             version: 7,
             description: "todo_status",
             sql: MIGRATION_7_TODO_STATUS,
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 8,
+            description: "create_vault",
+            sql: MIGRATION_8_CREATE_VAULT,
             kind: MigrationKind::Up,
         },
     ]

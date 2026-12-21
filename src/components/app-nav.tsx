@@ -12,9 +12,11 @@ export interface NavItem<V extends string> {
   icon: LucideIcon
   /** A small count shown beside the label, hidden when 0 or absent. */
   badge?: number
+  /** Shown at the bottom of the sidebar, under the timer (e.g. Settings). */
+  bottom?: boolean
 }
 
-/** The app's left sidebar: brand, screens, and a live Pomodoro timer. */
+/** The app's left sidebar: screens, a live Pomodoro timer, and updates. */
 export function AppNav<V extends string>({
   items,
   value,
@@ -29,47 +31,40 @@ export function AppNav<V extends string>({
   pomodoroValue: V
   updater: UpdaterApi
 }) {
+  function renderItem(item: NavItem<V>) {
+    const active = item.value === value
+    const Icon = item.icon
+    return (
+      <button
+        key={item.value}
+        type="button"
+        aria-current={active ? "page" : undefined}
+        title={item.label}
+        onClick={() => onChange(item.value)}
+        className={cn(
+          "group/nav relative flex h-9 items-center justify-center gap-3 rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors outline-none lg:justify-start",
+          "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
+          active && "bg-sidebar-accent text-sidebar-accent-foreground",
+        )}
+      >
+        {active && (
+          <span className="absolute top-2 bottom-2 -left-2.5 w-0.75 rounded-r-full bg-primary lg:-left-3" />
+        )}
+        <Icon className={cn("size-4.5 flex-none", active && "text-primary")} />
+        <span className="hidden lg:inline">{item.label}</span>
+        {!!item.badge && (
+          <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums lg:static lg:ml-auto lg:h-5 lg:min-w-5 lg:bg-sidebar-accent lg:text-xs lg:font-medium lg:text-muted-foreground lg:group-aria-[current=page]/nav:bg-background">
+            {item.badge}
+          </span>
+        )}
+      </button>
+    )
+  }
+
   return (
     <aside className="flex w-15 flex-none flex-col gap-4 border-r bg-sidebar p-2.5 lg:w-56 lg:p-3">
-      <div className="flex h-9 items-center gap-2.5 px-1">
-        <div className="flex size-8 flex-none items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground shadow-sm">
-          o
-        </div>
-        <span className="hidden text-[15px] font-semibold tracking-tight lg:inline">
-          omnify
-        </span>
-      </div>
-
       <nav aria-label="Screens" className="flex flex-col gap-1">
-        {items.map((item) => {
-          const active = item.value === value
-          const Icon = item.icon
-          return (
-            <button
-              key={item.value}
-              type="button"
-              aria-current={active ? "page" : undefined}
-              title={item.label}
-              onClick={() => onChange(item.value)}
-              className={cn(
-                "group/nav relative flex h-9 items-center justify-center gap-3 rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors outline-none lg:justify-start",
-                "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
-                active && "bg-sidebar-accent text-sidebar-accent-foreground",
-              )}
-            >
-              {active && (
-                <span className="absolute top-2 bottom-2 -left-2.5 w-0.75 rounded-r-full bg-primary lg:-left-3" />
-              )}
-              <Icon className={cn("size-4.5 flex-none", active && "text-primary")} />
-              <span className="hidden lg:inline">{item.label}</span>
-              {!!item.badge && (
-                <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums lg:static lg:ml-auto lg:h-5 lg:min-w-5 lg:bg-sidebar-accent lg:text-xs lg:font-medium lg:text-muted-foreground lg:group-aria-[current=page]/nav:bg-background">
-                  {item.badge}
-                </span>
-              )}
-            </button>
-          )
-        })}
+        {items.filter((item) => !item.bottom).map(renderItem)}
       </nav>
 
       <PomodoroMini
@@ -77,7 +72,10 @@ export function AppNav<V extends string>({
         onOpen={() => onChange(pomodoroValue)}
       />
 
-      <UpdateButton updater={updater} />
+      <div className="-mt-2 flex flex-col gap-1">
+        {items.filter((item) => item.bottom).map(renderItem)}
+        <UpdateButton updater={updater} />
+      </div>
     </aside>
   )
 }
@@ -103,7 +101,7 @@ function UpdateButton({ updater }: { updater: UpdaterApi }) {
       disabled={status === "checking" || status === "downloading"}
       onClick={() => void (offering ? updater.install() : updater.checkNow())}
       className={cn(
-        "-mt-2 flex h-8 items-center justify-center gap-2 rounded-lg px-2.5 text-xs text-muted-foreground transition-colors outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none lg:justify-start",
+        "flex h-8 items-center justify-center gap-2 rounded-lg px-2.5 text-xs text-muted-foreground transition-colors outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none lg:justify-start",
         offering && "bg-primary/10 font-medium text-primary hover:bg-primary/15 hover:text-primary",
       )}
     >

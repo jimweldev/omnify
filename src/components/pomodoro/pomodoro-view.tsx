@@ -1,6 +1,4 @@
-import { useRef } from "react"
 import {
-  BellIcon,
   CoffeeIcon,
   PlayIcon,
   TimerIcon,
@@ -12,13 +10,8 @@ import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/page-header"
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select"
-import { Slider } from "@/components/ui/slider"
 import { usePomodoroClock, type ChimeSettings } from "@/hooks/use-pomodoro"
-import { CHIME_SOUNDS, isChimeSoundId, playChime } from "@/lib/chime"
+import { CHIME_SOUNDS, playChime } from "@/lib/chime"
 import { formatCountdown, SEGMENTS } from "@/lib/pomodoro"
 
 const timeFormat = new Intl.DateTimeFormat(undefined, {
@@ -28,19 +21,13 @@ const timeFormat = new Intl.DateTimeFormat(undefined, {
 
 export function PomodoroView({
   volume,
-  setVolume,
   sound,
-  setSound,
-}: ChimeSettings) {
+  onOpenSettings,
+}: Pick<ChimeSettings, "volume" | "sound"> & { onOpenSettings: () => void }) {
   const state = usePomodoroClock()
-  const lastVolume = useRef(volume > 0 ? volume : 60)
   const VolumeIcon =
     volume === 0 ? VolumeXIcon : volume < 50 ? Volume1Icon : Volume2Icon
 
-  function changeVolume(next: number) {
-    if (next > 0) lastVolume.current = next
-    setVolume(next)
-  }
   const isFocus = state.phase === "focus"
   const next = isFocus ? "break" : "focus"
 
@@ -75,65 +62,18 @@ export function PomodoroView({
           <HourTimeline hourProgress={state.hourProgress} />
         </section>
 
-        <section className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-xs">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <BellIcon className="size-4 text-muted-foreground" />
-            Chime
-          </h2>
-          <div className="flex items-center gap-3">
-            <span className="w-14 text-sm text-muted-foreground">Sound</span>
-            <NativeSelect
-              size="sm"
-              aria-label="Chime sound"
-              className="flex-1"
-              value={sound}
-              onChange={(event) => {
-                const next = event.currentTarget.value
-                if (isChimeSoundId(next)) {
-                  setSound(next)
-                  playChime(volume, next)
-                }
-              }}
-            >
-              {Object.entries(CHIME_SOUNDS).map(([id, { label }]) => (
-                <NativeSelectOption key={id} value={id}>
-                  {label}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-            <Button variant="outline" size="sm" onClick={() => playChime(volume, sound)}>
-              <PlayIcon data-icon="inline-start" />
-              Test
-            </Button>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="w-14 text-sm text-muted-foreground">Volume</span>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={volume === 0 ? "Unmute chime" : "Mute chime"}
-              onClick={() => changeVolume(volume === 0 ? lastVolume.current : 0)}
-            >
-              <VolumeIcon />
-            </Button>
-            <Slider
-              aria-label="Chime volume"
-              className="flex-1"
-              min={0}
-              max={100}
-              step={5}
-              value={[volume]}
-              onValueChange={(value) =>
-                changeVolume(Array.isArray(value) ? value[0] : value)
-              }
-              onValueCommitted={(value) =>
-                playChime(Array.isArray(value) ? value[0] : value, sound)
-              }
-            />
-            <span className="w-10 text-right text-sm text-muted-foreground tabular-nums">
-              {volume}%
-            </span>
-          </div>
+        <section className="flex items-center gap-3 rounded-2xl border bg-card px-4 py-3 shadow-xs">
+          <VolumeIcon className="size-4 text-muted-foreground" />
+          <span className="flex-1 text-sm text-muted-foreground">
+            Chime: {CHIME_SOUNDS[sound].label} · {volume === 0 ? "muted" : `${volume}%`}
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => playChime(volume, sound)}>
+            <PlayIcon data-icon="inline-start" />
+            Test
+          </Button>
+          <Button variant="outline" size="sm" onClick={onOpenSettings}>
+            Change
+          </Button>
         </section>
       </div>
     </div>

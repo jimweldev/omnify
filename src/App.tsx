@@ -1,7 +1,17 @@
 import { lazy, Suspense, useState } from "react"
-import { ListChecksIcon, ListTodoIcon, NotebookPenIcon, TimerIcon } from "lucide-react"
+import {
+  ListChecksIcon,
+  ListTodoIcon,
+  NotebookPenIcon,
+  SettingsIcon,
+  ShieldCheckIcon,
+  TimerIcon,
+} from "lucide-react"
 
 import { AppNav, type NavItem } from "@/components/app-nav"
+import { SettingsView } from "@/components/settings/settings-view"
+import { TitleBar } from "@/components/title-bar"
+import { VaultView } from "@/components/vault/vault-view"
 import { PomodoroView } from "@/components/pomodoro/pomodoro-view"
 import { AlarmDialog } from "@/components/tasks/alarm-dialog"
 import { TasksView } from "@/components/tasks/tasks-view"
@@ -11,6 +21,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { usePomodoroChime } from "@/hooks/use-pomodoro"
 import { useTaskAlarms, useTasks } from "@/hooks/use-tasks"
 import { useUpdater } from "@/hooks/use-updater"
+import { useAppSettings } from "@/hooks/use-app-settings"
 import { unlockAudio } from "@/lib/chime"
 import { isScheduledToday } from "@/lib/tasks"
 
@@ -19,7 +30,7 @@ const NotesView = lazy(() =>
   import("@/components/notes/notes-view").then((m) => ({ default: m.NotesView })),
 )
 
-const VIEWS = ["pomodoro", "tasks", "todos", "notes"] as const
+const VIEWS = ["pomodoro", "tasks", "todos", "notes", "vault", "settings"] as const
 type View = (typeof VIEWS)[number]
 const VIEW_KEY = "app:view"
 
@@ -35,6 +46,8 @@ function App() {
   const tasks = useTasks()
   const alarms = useTaskAlarms(tasks, chime)
   const updater = useUpdater()
+  // Also at the root: registers the show-app shortcut at launch.
+  const settings = useAppSettings()
   const [view, setView] = useState<View>(loadView)
   // Once opened, Notes stays mounted (just hidden) so unsaved edits survive
   // a trip to the Pomodoro tab.
@@ -48,6 +61,8 @@ function App() {
     { value: "tasks", label: "Daily tasks", icon: ListTodoIcon, badge: tasksLeft },
     { value: "todos", label: "Todos", icon: ListChecksIcon },
     { value: "notes", label: "Notes", icon: NotebookPenIcon },
+    { value: "vault", label: "Vault", icon: ShieldCheckIcon },
+    { value: "settings", label: "Settings", icon: SettingsIcon, bottom: true },
   ]
 
   function changeView(next: View) {
@@ -57,35 +72,48 @@ function App() {
   }
 
   return (
-    <div className="flex h-svh" onPointerDown={unlockAudio}>
-      <AppNav
-        items={navItems}
-        value={view}
-        onChange={changeView}
-        pomodoroValue="pomodoro"
-        updater={updater}
-      />
+    <div className="flex h-svh flex-col" onPointerDown={unlockAudio}>
+      <TitleBar title={navItems.find((item) => item.value === view)?.label} />
+      <div className="flex min-h-0 flex-1">
+        <AppNav
+          items={navItems}
+          value={view}
+          onChange={changeView}
+          pomodoroValue="pomodoro"
+          updater={updater}
+        />
 
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {view === "pomodoro" && <PomodoroView {...chime} />}
-        {view === "tasks" && <TasksView {...tasks} />}
-        {view === "todos" && <TodosView />}
-        {notesOpened && (
-          <div
-            className={view === "notes" ? "flex min-h-0 flex-1 flex-col" : "hidden"}
-          >
-            <Suspense
-              fallback={
-                <div className="flex flex-1 items-center justify-center">
-                  <Spinner />
-                </div>
-              }
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {view === "pomodoro" && (
+            <PomodoroView
+              volume={chime.volume}
+              sound={chime.sound}
+              onOpenSettings={() => changeView("settings")}
+            />
+          )}
+          {view === "tasks" && <TasksView {...tasks} />}
+          {view === "todos" && <TodosView />}
+          {view === "vault" && <VaultView active />}
+          {view === "settings" && (
+            <SettingsView settings={settings} chime={chime} updater={updater} />
+          )}
+          {notesOpened && (
+            <div
+              className={view === "notes" ? "flex min-h-0 flex-1 flex-col" : "hidden"}
             >
-              <NotesView active={view === "notes"} />
-            </Suspense>
-          </div>
-        )}
-      </main>
+              <Suspense
+                fallback={
+                  <div className="flex flex-1 items-center justify-center">
+                    <Spinner />
+                  </div>
+                }
+              >
+                <NotesView active={view === "notes"} />
+              </Suspense>
+            </div>
+          )}
+        </main>
+      </div>
 
       <AlarmDialog {...alarms} />
       <Toaster position="bottom-right" />

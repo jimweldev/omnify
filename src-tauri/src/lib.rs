@@ -7,10 +7,14 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 mod alarms;
 mod db;
+mod placement;
 mod pomodoro;
+mod settings;
+mod vault;
 
 /// Argument passed to the app when it is launched by autostart at login.
-/// When present, the app starts hidden in the tray.
+/// Passed by autostart. The app always starts in the tray now; the argument
+/// is kept so existing startup entries keep matching.
 const AUTOSTART_ARG: &str = "--autostart";
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
@@ -20,8 +24,17 @@ fn greet(name: &str) -> String {
 }
 
 /// Show, un-minimize and focus the main window (also puts it back on the taskbar).
-fn show_main_window(app: &AppHandle) {
+/// When it was hidden or minimized, it is first placed per the "Window
+/// position" setting.
+pub(crate) fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
+        let opening = !window.is_visible().unwrap_or(false) || window.is_minimized().unwrap_or(false);
+        if opening {
+            if let Some(state) = app.try_state::<placement::WindowPlacement>() {
+                let _ = window.unminimize();
+                placement::apply(app, &window, state.get());
+            }
+        }
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
@@ -31,22 +44,17 @@ fn show_main_window(app: &AppHandle) {
 /// Turn autostart on the first time the installed (release) app runs. After
 /// that the user's choice from the tray menu is respected.
 ///
-/// Debug builds (`tauri dev`) never register for startup: they would point
-/// Windows at `target\debug\omnify.exe`. Instead they remove any such entry
-/// and the first-run marker, so the installed app still enables itself.
+/// Debug builds (`tauri dev`) leave startup alone. The Windows startup entry
+/// is named after the product ("omnify"), so it is shared with the installed
+/// app, and dev would otherwise point it at `target\debug\omnify.exe`.
 fn init_autostart(app: &AppHandle) {
+    if cfg!(debug_assertions) {
+        return;
+    }
     let Ok(config_dir) = app.path().app_config_dir() else {
         return;
     };
     let marker = config_dir.join(".autostart-initialized");
-
-    if cfg!(debug_assertions) {
-        if app.autolaunch().is_enabled().unwrap_or(false) {
-            let _ = app.autolaunch().disable();
-        }
-        let _ = std::fs::remove_file(&marker);
-        return;
-    }
 
     if marker.exists() {
         return;
@@ -57,13 +65,34 @@ fn init_autostart(app: &AppHandle) {
     }
 }
 
+/// On the very first run, say where the app went: nothing else appears.
+fn hint_first_tray_start(app: &AppHandle) {
+    use tauri_plugin_notification::NotificationExt;
+    let Ok(config_dir) = app.path().app_config_dir() else {
+        return;
+    };
+    let marker = config_dir.join(".tray-hint-shown");
+    if marker.exists() {
+        return;
+    }
+    let _ = app
+        .notification()
+        .builder()
+        .title("omnify is running in the tray")
+        .body("Click the tray icon or press Ctrl+Shift+Space to open it.")
+        .show();
+    let _ = std::fs::create_dir_all(&config_dir);
+    let _ = std::fs::write(&marker, "");
+}
+
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Show omnify", true, None::<&str>)?;
     let autostart = CheckMenuItem::with_id(
         app,
         "autostart",
         "Start on login",
-        true,
+        // Dev builds must not change the installed app's startup entry.
+        !cfg!(debug_assertions),
         app.autolaunch().is_enabled().unwrap_or(false),
         None::<&str>,
     )?;
@@ -72,6 +101,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = Menu::with_items(app, &[&show, &autostart, &separator, &quit])?;
 
     let autostart_item = autostart.clone();
+    *app.state::<settings::TrayAutostart>().0.lock().unwrap() = Some(autostart.clone());
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().cloned().expect("app has no icon"))
         .tooltip("omnify")
@@ -127,19 +157,28 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(settings::shortcut_plugin())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .manage(alarms::Alarms::default())
+        .manage(settings::TrayAutostart::default())
         .setup(|app| {
             let handle = app.handle();
+            app.manage(placement::WindowPlacement::load(handle));
             init_autostart(handle);
             build_tray(handle)?;
             pomodoro::start(handle.clone());
             alarms::start(handle.clone());
 
-            // The window starts hidden (see tauri.conf.json). Show it unless
-            // we were launched by autostart, in which case stay in the tray.
-            let launched_by_autostart = std::env::args().any(|arg| arg == AUTOSTART_ARG);
-            if !launched_by_autostart {
+            // The window starts hidden (see tauri.conf.json) and stays that
+            // way: omnify lives in the tray. Open it from the tray icon, the
+            // shortcut, or by launching it again.
+            //
+            // Dev builds still open the window, since they restart on every
+            // Rust change and a hidden window there would just get in the way.
+            if cfg!(debug_assertions) {
                 show_main_window(handle);
+            } else {
+                hint_first_tray_start(handle);
             }
             Ok(())
         })
@@ -156,7 +195,15 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             greet,
             alarms::set_alarms,
-            alarms::snooze_alarm
+            alarms::snooze_alarm,
+            settings::set_show_shortcut,
+            settings::get_autostart,
+            settings::set_autostart,
+            placement::get_window_placement,
+            placement::set_window_placement,
+            vault::vault_encrypt,
+            vault::vault_reveal,
+            vault::vault_copy
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

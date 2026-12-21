@@ -127,6 +127,15 @@ export function TaskDialog({
                   >
                     Weekdays
                   </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    disabled={days === ONCE}
+                    onClick={() => setDays(ONCE)}
+                  >
+                    Untick all
+                  </Button>
                 </div>
               </div>
               <ToggleGroup

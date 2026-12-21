@@ -1,6 +1,6 @@
 [package]
 name = "omnify"
-version = "0.1.0"
+version = "0.2.0"
 description = "A Tauri App"
 authors = ["you"]
 edition = "2024"
@@ -25,6 +25,8 @@ serde_json = "1"
 chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
 tauri-plugin-sql = { version = "2.7.0", features = ["sqlite"] }
 tauri-plugin-notification = "2"
+base64 = "0.22"
+tauri-plugin-clipboard-manager = "2.5.0"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
@@ -37,6 +39,10 @@ strip = true
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-autostart = "2.7.0"
+tauri-plugin-global-shortcut = "2.4.1"
 tauri-plugin-process = "2.4.0"
 tauri-plugin-single-instance = "2.5.5"
 tauri-plugin-updater = "2.14.1"
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
