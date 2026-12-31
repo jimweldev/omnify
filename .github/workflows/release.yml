@@ -21,7 +21,7 @@ jobs:
           workspaces: ./src-tauri -> target
       - run: npm ci
       # Builds the installers, signs them and uploads them with latest.json.
-      # The release is a draft: installed apps see it only once you publish it.
+      # It stays a draft until the last step, so apps never see a half-uploaded release.
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -34,3 +34,9 @@ jobs:
           prerelease: false
           # One installer type, so an update always matches how the app was installed.
           args: --bundles nsis
+      - name: Publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: gh release edit "$TAG" --draft=false --latest

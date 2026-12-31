@@ -36,4 +36,4 @@ Back up the private key, and its password if it has one. Without them, installed
 
 1. Set the same new version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
 2. Commit, then push a matching tag such as `v0.1.0`.
-3. Publish the draft release that GitHub Actions creates.
+3. GitHub Actions builds, signs and publishes the release. Installed apps can update as soon as it finishes.
