@@ -1,0 +1,34 @@
+# Omnify
+
+A productivity desktop app built with Tauri 2, React, TypeScript, Tailwind CSS and SQLite.
+
+**Status:** early development. Single instance, updates and the database are set up.
+Planned: pomodoro, todo, scheduled daily tasks, notes and a vault.
+
+## Development
+
+Install [Node.js](https://nodejs.org) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/), then:
+
+```sh
+npm install
+npm run tauri dev
+```
+
+## Database
+
+Migrations live in `src-tauri/migrations` and are registered in `src-tauri/src/db.rs`.
+Never edit a released migration; add a new one.
+
+## Updater signing (once, before the first release)
+
+1. Generate a key outside the repo: `npm run tauri signer generate -- -w <path outside the repo>/omnify.key`
+2. Put the **public** key in `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`.
+3. Add the repo secret `TAURI_SIGNING_PRIVATE_KEY`, plus `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key has a password.
+
+Back up the private key, and its password if it has one. Without them, installed copies can't be updated. Never commit them.
+
+## Releasing
+
+1. Set the same new version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
+2. Commit, then push a matching tag such as `v0.1.0`.
+3. Publish the draft release that GitHub Actions creates.
