@@ -1,12 +1,15 @@
 import { useCallback, useState } from "react";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
+import { setShowOnNextStart } from "./settings";
 
 export type UpdaterState =
   | { status: "idle" | "checking" | "current" }
   | { status: "available"; update: Update }
   | { status: "installing"; percent: number | null }
   | { status: "error"; message: string };
+
+export type Updater = ReturnType<typeof useUpdater>;
 
 export function useUpdater() {
   const [state, setState] = useState<UpdaterState>({ status: "idle" });
@@ -29,6 +32,7 @@ export function useUpdater() {
     let received = 0;
     setState({ status: "installing", percent: null });
     try {
+      await setShowOnNextStart(true);
       // On Windows the app exits here and the installer takes over.
       await update.downloadAndInstall((event) => {
         if (event.event === "Started") {
@@ -43,6 +47,7 @@ export function useUpdater() {
       });
       await relaunch();
     } catch (error) {
+      await setShowOnNextStart(false).catch(console.error);
       setState({ status: "error", message: String(error) });
     }
   }, []);

@@ -1,1 +1,66 @@
 @import "tailwindcss";
+
+/* Red and green mean work and break everywhere, matching the tray icon.
+   Every other control stays neutral. */
+:root {
+  --chrome: #eceff1;
+  --surface: #ffffff;
+  --hover: #dfe4e8;
+  --line: #d8dee3;
+  --line-strong: #858f99;
+  --ink: #1a2027;
+  --muted: #56616c;
+  --work: #dc2626;
+  --work-text: #c81e1e;
+  --break: #16a34a;
+  --break-text: #11783a;
+  color-scheme: light;
+}
+
+:root.dark {
+  --chrome: #14171b;
+  --surface: #1c2025;
+  --hover: #2a3037;
+  --line: #2e353c;
+  --line-strong: #737e89;
+  --ink: #e9ecef;
+  --muted: #a0aab4;
+  --work: #ef4444;
+  --work-text: #f87171;
+  --break: #22c55e;
+  --break-text: #4ade80;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --color-chrome: var(--chrome);
+  --color-surface: var(--surface);
+  --color-hover: var(--hover);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-work: var(--work);
+  --color-work-text: var(--work-text);
+  --color-break: var(--break);
+  --color-break-text: var(--break-text);
+}
+
+@layer base {
+  body {
+    cursor: default;
+    user-select: none;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+}

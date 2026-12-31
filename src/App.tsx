@@ -1,90 +1,54 @@
-import { useCallback, useEffect, useState } from "react";
-import { getVersion } from "@tauri-apps/api/app";
-import { getSetting, setSetting } from "./lib/db";
-import { useUpdater, type UpdaterState } from "./lib/useUpdater";
-
-const LAST_CHECK_KEY = "updater.last_checked_at";
-
-function updaterMessage(state: UpdaterState): string {
-  switch (state.status) {
-    case "idle":
-      return "Not checked yet";
-    case "checking":
-      return "Checking for updates…";
-    case "current":
-      return "Omnify is up to date";
-    case "available":
-      return `Version ${state.update.version} is available`;
-    case "installing":
-      return state.percent === null
-        ? "Downloading update…"
-        : `Downloading update… ${state.percent}%`;
-    case "error":
-      return `Update failed: ${state.message}`;
-  }
-}
+import { useEffect, useState } from "react";
+import Sidebar, { type Page } from "./components/Sidebar";
+import TitleBar from "./components/TitleBar";
+import { getSettings, type Settings } from "./lib/settings";
+import { useUpdater } from "./lib/useUpdater";
+import PomodoroPage from "./pages/PomodoroPage";
+import SettingsPage from "./pages/SettingsPage";
 
 export default function App() {
-  const [version, setVersion] = useState("");
-  const [database, setDatabase] = useState("Connecting…");
-  const [lastChecked, setLastChecked] = useState<string | null>(null);
-  const { state, checkForUpdate, install } = useUpdater();
+  const [page, setPage] = useState<Page>("pomodoro");
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const updater = useUpdater();
 
   useEffect(() => {
-    getVersion().then(setVersion, console.error);
-    getSetting(LAST_CHECK_KEY).then(
-      (value) => {
-        setLastChecked(value);
-        setDatabase("Connected");
-      },
-      (error) => setDatabase(`Failed: ${error}`),
-    );
+    getSettings().then(setSettings, (reason) => setError(String(reason)));
   }, []);
 
-  const handleCheck = useCallback(async () => {
-    if (!(await checkForUpdate())) return;
-    const now = new Date().toISOString();
-    try {
-      await setSetting(LAST_CHECK_KEY, now);
-      setLastChecked(now);
-    } catch (error) {
-      setDatabase(`Failed: ${error}`);
-    }
-  }, [checkForUpdate]);
+  const theme = settings?.theme;
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", theme === "dark");
+  }, [theme]);
 
-  const busy = state.status === "checking" || state.status === "installing";
+  // Render nothing until the theme is known, so the wrong one never flashes.
+  if (!settings && !error) return null;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-6 p-8">
-      <h1 className="text-3xl font-semibold">
-        Omnify{" "}
-        {version && <span className="text-base font-normal text-zinc-400">v{version}</span>}
-      </h1>
-
-      <section className="rounded-lg border border-zinc-800 p-4">
-        <h2 className="font-medium">Database</h2>
-        <p className="mt-1 text-sm break-words text-zinc-400">{database}</p>
-      </section>
-
-      <section className="rounded-lg border border-zinc-800 p-4">
-        <h2 className="font-medium">Updates</h2>
-        <p role="status" className="mt-1 text-sm break-words text-zinc-400">
-          {updaterMessage(state)}
+    <div className="flex h-screen flex-col bg-chrome text-ink">
+      <TitleBar />
+      {settings ? (
+        <div className="flex min-h-0 flex-1">
+          <Sidebar page={page} onNavigate={setPage} />
+          <main className="min-w-0 flex-1 overflow-y-auto rounded-tl-xl border-t border-l border-line bg-surface p-8">
+            {page === "pomodoro" ? (
+              <PomodoroPage />
+            ) : (
+              <SettingsPage
+                settings={settings}
+                onChange={(changes) =>
+                  setSettings((current) => current && { ...current, ...changes })
+                }
+                updater={updater}
+              />
+            )}
+          </main>
+        </div>
+      ) : (
+        <p role="alert" className="p-8">
+          Omnify couldn't load your settings: {error}
         </p>
-        {lastChecked && (
-          <p className="mt-1 text-sm text-zinc-400">
-            Last checked {new Date(lastChecked).toLocaleString()}
-          </p>
-        )}
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => (state.status === "available" ? install(state.update) : handleCheck())}
-          className="mt-4 rounded-md bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-600 disabled:opacity-50"
-        >
-          {state.status === "available" ? "Install and restart" : "Check for updates"}
-        </button>
-      </section>
-    </main>
+      )}
+    </div>
   );
 }

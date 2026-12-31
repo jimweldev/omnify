@@ -2,8 +2,11 @@
 
 A productivity desktop app built with Tauri 2, React, TypeScript, Tailwind CSS and SQLite.
 
-**Status:** early development. Single instance, updates and the database are set up.
-Planned: pomodoro, todo, scheduled daily tasks, notes and a vault.
+**Status:** early development. Planned: todo, scheduled daily tasks, notes and a vault.
+
+- **Pomodoro** fixed to the clock: work from :00 and :30 for 25 minutes, then a 5 minute break. The tray icon is red for work and green for a break.
+- **Tray:** closing the window keeps Omnify running in the tray. Use Quit in the tray menu to exit.
+- **Settings:** automatic start, light or dark theme, a global shortcut (Ctrl+Shift+Space), backup and restore, and updates.
 
 ## Development
 
@@ -23,6 +26,8 @@ Development and the installed app use separate databases. On Windows:
 
 - Development (`npm run tauri dev`): `%APPDATA%\io.github.jimweldev.omnify.dev\omnify.db`
 - Installed app: `%APPDATA%\io.github.jimweldev.omnify\omnify.db`
+
+Restoring a backup first saves the current data next to the database as `omnify.before-restore.db`.
 
 ## Updater signing (once, before the first release)
 

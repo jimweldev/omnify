@@ -1,0 +1,52 @@
+use std::path::PathBuf;
+
+use tauri::{AppHandle, Manager, Runtime, Window, WindowEvent};
+
+/// Passed by the startup entry so Omnify starts in the tray without a window.
+pub const AUTOSTART_ARG: &str = "--autostart";
+
+const SHOW_ON_START_FILE: &str = "show-on-start";
+
+pub fn show<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
+/// Closing the window only hides it; Omnify keeps running in the tray.
+pub fn hide_on_close(window: &Window, event: &WindowEvent) {
+    if let WindowEvent::CloseRequested { api, .. } = event {
+        api.prevent_close();
+        let _ = window.hide();
+    }
+}
+
+/// Shows the window unless Omnify was started automatically at sign-in.
+pub fn show_on_start(app: &AppHandle) {
+    let requested = show_on_start_file(app).is_ok_and(|file| std::fs::remove_file(file).is_ok());
+    if requested || !std::env::args().any(|arg| arg == AUTOSTART_ARG) {
+        show(app);
+    }
+}
+
+/// Restarts and updates reuse the current launch arguments, so an auto-started
+/// Omnify would come back hidden. This makes the next start open the window.
+#[tauri::command]
+pub fn set_show_on_next_start(app: AppHandle, show: bool) -> Result<(), String> {
+    let file = show_on_start_file(&app)?;
+    if show {
+        std::fs::write(file, "").map_err(|error| error.to_string())
+    } else {
+        let _ = std::fs::remove_file(file);
+        Ok(())
+    }
+}
+
+fn show_on_start_file(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_config_dir()
+        .map(|dir| dir.join(SHOW_ON_START_FILE))
+        .map_err(|error| error.to_string())
+}
