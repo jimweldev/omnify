@@ -2,16 +2,25 @@ import type { ReactNode } from "react";
 import { SEGMENTS, type Phase } from "../lib/pomodoro";
 
 const CENTER = 220;
-const RADIUS = 168;
-const RING = 20;
+const RADIUS = 154;
+const RING = 34;
+/** How far the breaks step out of the ring, like in the logo. */
+const STEP = 16;
 /** Space between two segments, in minutes. */
-const GAP = 0.8;
+const GAP = 0.6;
 
 const STROKE: Record<Phase, string> = { work: "stroke-work", break: "stroke-break" };
 
 function point(minute: number, radius: number) {
   const angle = (minute / 60) * 2 * Math.PI;
   return { x: CENTER + radius * Math.sin(angle), y: CENTER - radius * Math.cos(angle) };
+}
+
+/** Moves a break out along its middle. */
+function stepOut({ phase, start, end }: (typeof SEGMENTS)[number]) {
+  if (phase === "work") return undefined;
+  const { x, y } = point((start + end) / 2, STEP);
+  return `translate(${x - CENTER} ${y - CENTER})`;
 }
 
 function arc(from: number, to: number) {
@@ -34,17 +43,31 @@ export default function HourDial({ minute, children }: Props) {
   return (
     <div className="relative aspect-square w-full">
       <svg viewBox="0 0 440 440" aria-hidden="true" className="size-full">
-        {SEGMENTS.map(({ phase, start, end }) => {
+        {SEGMENTS.map((segment) => {
+          const { phase, start, end } = segment;
           const from = start + GAP / 2;
           const to = end - GAP / 2;
           const current = minute >= start && minute < end;
-          const label = point(start, RADIUS + 34);
+          const label = point(start, RADIUS + 49);
           return (
-            <g key={start} fill="none" strokeWidth={RING}>
-              <path d={arc(from, to)} className={`${STROKE[phase]} opacity-25`} />
-              {current && minute < to && (
-                <path d={arc(Math.max(from, minute), to)} className={STROKE[phase]} />
-              )}
+            <g key={start}>
+              <g fill="none" strokeWidth={RING} transform={stepOut(segment)}>
+                <path d={arc(from, to)} className={`${STROKE[phase]} opacity-25`} />
+                {current && minute < to && (
+                  <path d={arc(Math.max(from, minute), to)} className={STROKE[phase]} />
+                )}
+                {current && (
+                  <line
+                    x1={inner.x}
+                    y1={inner.y}
+                    x2={outer.x}
+                    y2={outer.y}
+                    strokeWidth={4}
+                    strokeLinecap="round"
+                    className="stroke-ink"
+                  />
+                )}
+              </g>
               <text
                 x={label.x}
                 y={label.y}
@@ -57,15 +80,6 @@ export default function HourDial({ minute, children }: Props) {
             </g>
           );
         })}
-        <line
-          x1={inner.x}
-          y1={inner.y}
-          x2={outer.x}
-          y2={outer.y}
-          strokeWidth={4}
-          strokeLinecap="round"
-          className="stroke-ink"
-        />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>
     </div>

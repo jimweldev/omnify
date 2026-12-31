@@ -18,6 +18,7 @@ export interface Settings {
   shortcutError: string | null;
   autostart: boolean;
   autostartSupported: boolean;
+  startMaximized: boolean;
 }
 
 export const getSettings = () => invoke<Settings>("get_settings");
@@ -27,6 +28,9 @@ export const saveChimes = (chimes: ChimeSettings) => invoke<void>("set_chimes", 
 export const previewChime = (phase: Phase) => invoke<void>("preview_chime", { phase });
 export const saveShortcut = (keys: string) => invoke<void>("set_shortcut", { keys });
 export const saveAutostart = (enabled: boolean) => invoke<void>("set_autostart", { enabled });
+/** Used the next time Omnify starts. */
+export const saveStartMaximized = (enabled: boolean) =>
+  invoke<void>("set_start_maximized", { enabled });
 
 /** Resolves to the backup's path, or null if cancelled. */
 export const backupDatabase = () => invoke<string | null>("backup_database");

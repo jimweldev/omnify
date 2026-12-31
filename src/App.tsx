@@ -30,13 +30,13 @@ export default function App() {
   if (!settings && !error) return null;
 
   return (
-    <div className="flex h-screen flex-col bg-chrome text-ink">
+    <div className="flex h-screen flex-col bg-frame text-ink">
       <TitleBar />
       {settings ? (
         <div id={APP_BODY_ID} className="flex min-h-0 flex-1">
           <Sidebar page={page} onNavigate={setPage} />
           <main
-            className={`min-w-0 flex-1 rounded-tl-xl border-t border-l border-line bg-surface ${
+            className={`min-w-0 flex-1 rounded-tl-xl bg-surface ${
               page === "notes" || page === "todo" ? "overflow-hidden" : "overflow-y-auto p-8"
             }`}
           >
@@ -57,7 +57,7 @@ export default function App() {
           </main>
         </div>
       ) : (
-        <p role="alert" className="p-8">
+        <p role="alert" className="flex-1 bg-surface p-8">
           Omnify couldn't load your settings: {error}
         </p>
       )}

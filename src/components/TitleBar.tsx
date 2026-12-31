@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Copy, Minus, Square, X } from "lucide-react";
+import Logo from "./Logo";
 
 const appWindow = getCurrentWindow();
 
@@ -43,8 +44,11 @@ export default function TitleBar() {
 
   // Dragging and double-click to maximize come from data-tauri-drag-region.
   return (
-    <header data-tauri-drag-region className="flex h-10 shrink-0 items-stretch justify-between">
-      <span className="pointer-events-none self-center pl-5 text-sm font-semibold">{title}</span>
+    <header data-tauri-drag-region className="frame flex h-10 shrink-0 items-stretch justify-between">
+      <span className="pointer-events-none flex items-center gap-2.5 pl-4.5 text-sm font-semibold">
+        <Logo className="size-5" />
+        {title}
+      </span>
       <div className="flex">
         <WindowButton label="Minimize" onClick={() => appWindow.minimize()}>
           <Minus size={16} strokeWidth={1.5} />

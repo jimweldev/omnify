@@ -9,10 +9,12 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 use crate::{
     chime::{self, ChimeSettings},
     pomodoro::Phase,
+    window::MaximizeOnFirstShow,
 };
 
 const THEME_KEY: &str = "theme";
 const CHIMES_KEY: &str = "pomodoro.chimes";
+const START_MAXIMIZED_KEY: &str = "window.start_maximized";
 const SHORTCUT_KEY: &str = "shortcut.open";
 const DEFAULT_SHORTCUT: &str = "Ctrl+Shift+Space";
 
@@ -65,19 +67,23 @@ pub struct Settings {
     shortcut_error: Option<String>,
     autostart: bool,
     autostart_supported: bool,
+    start_maximized: bool,
 }
 
 /// Applies the saved settings. Runs before the window is shown.
 pub fn init(app: &AppHandle, pool: SqlitePool) -> sqlx::Result<()> {
-    let (theme, chimes, keys) = tauri::async_runtime::block_on(async {
+    let (theme, chimes, keys, maximized) = tauri::async_runtime::block_on(async {
         Ok::<_, sqlx::Error>((
             read(&pool, THEME_KEY).await?,
             read(&pool, CHIMES_KEY).await?,
             read(&pool, SHORTCUT_KEY).await?,
+            read_start_maximized(&pool).await?,
         ))
     })?;
 
     apply_theme(app, theme.as_deref().map(Theme::parse).unwrap_or_default());
+
+    app.manage(MaximizeOnFirstShow(maximized.into()));
 
     let keys = keys.unwrap_or_else(|| DEFAULT_SHORTCUT.into());
     let error = register_shortcut(app, &keys).err();
@@ -101,6 +107,9 @@ pub async fn get_settings(
     let theme = read(&state.pool, THEME_KEY)
         .await
         .map_err(|error| error.to_string())?;
+    let start_maximized = read_start_maximized(&state.pool)
+        .await
+        .map_err(|error| error.to_string())?;
     let shortcut = state.shortcut.lock().unwrap();
     Ok(Settings {
         theme: theme.as_deref().map(Theme::parse).unwrap_or_default(),
@@ -110,6 +119,7 @@ pub async fn get_settings(
         shortcut_error: shortcut.error.clone(),
         autostart: AUTOSTART_SUPPORTED && app.autolaunch().is_enabled().unwrap_or(false),
         autostart_supported: AUTOSTART_SUPPORTED,
+        start_maximized,
     })
 }
 
@@ -171,6 +181,17 @@ pub async fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> 
     .map_err(|error| error.to_string())
 }
 
+/// Used the next time Omnify starts.
+#[tauri::command]
+pub async fn set_start_maximized(
+    state: State<'_, SettingsState>,
+    enabled: bool,
+) -> Result<(), String> {
+    write(&state.pool, START_MAXIMIZED_KEY, &enabled.to_string())
+        .await
+        .map_err(|error| error.to_string())
+}
+
 pub fn chimes(app: &AppHandle) -> ChimeSettings {
     *app.state::<SettingsState>().chimes.lock().unwrap()
 }
@@ -199,11 +220,11 @@ pub async fn preview_chime(app: AppHandle, phase: Phase) -> Result<(), String> {
 
 fn apply_theme(app: &AppHandle, theme: Theme) {
     let (window_theme, background) = match theme {
-        Theme::Light => (WindowTheme::Light, Color(236, 239, 241, 255)),
-        Theme::Dark => (WindowTheme::Dark, Color(20, 23, 27, 255)),
+        Theme::Light => (WindowTheme::Light, Color(26, 32, 39, 255)),
+        Theme::Dark => (WindowTheme::Dark, Color(15, 18, 21, 255)),
     };
     app.set_theme(Some(window_theme));
-    // Avoids a flash of the wrong colour while the page loads. Matches --chrome in index.css.
+    // Avoids a flash of the wrong colour while the page loads. Matches --frame in index.css.
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.set_background_color(Some(background));
     }
@@ -216,6 +237,11 @@ fn register_shortcut(app: &AppHandle, keys: &str) -> Result<(), String> {
     app.global_shortcut()
         .register(shortcut)
         .map_err(|_| format!("{keys} is already used by another app"))
+}
+
+async fn read_start_maximized(pool: &SqlitePool) -> sqlx::Result<bool> {
+    let saved = read(pool, START_MAXIMIZED_KEY).await?;
+    Ok(saved.as_deref() == Some("true"))
 }
 
 async fn read(pool: &SqlitePool, key: &str) -> sqlx::Result<Option<String>> {

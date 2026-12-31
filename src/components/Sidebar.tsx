@@ -40,7 +40,7 @@ export default function Sidebar({ page, onNavigate }: Props) {
       onClick={() => onNavigate(id)}
       className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm ${
         page === id
-          ? "bg-surface font-medium shadow-xs"
+          ? "bg-surface font-medium"
           : "text-muted hover:bg-hover hover:text-ink"
       }`}
     >
@@ -51,7 +51,7 @@ export default function Sidebar({ page, onNavigate }: Props) {
   );
 
   return (
-    <nav aria-label="Main" className="flex w-52 shrink-0 flex-col gap-1 px-2 pt-1 pb-3">
+    <nav aria-label="Main" className="frame flex w-52 shrink-0 flex-col gap-1 px-2 pt-1 pb-3">
       {item("pomodoro", "Pomodoro", Timer, <TimeLeft />)}
       {item("todo", "Todo", SquareKanban)}
       {item("daily", "Daily tasks", AlarmClock)}

@@ -1,4 +1,7 @@
-use std::path::PathBuf;
+use std::{
+    path::PathBuf,
+    sync::atomic::{AtomicBool, Ordering},
+};
 
 use tauri::{AppHandle, Manager, Runtime, Window, WindowEvent};
 
@@ -7,8 +10,18 @@ pub const AUTOSTART_ARG: &str = "--autostart";
 
 const SHOW_ON_START_FILE: &str = "show-on-start";
 
+/// Whether to maximize the window the first time it is shown. Not done earlier, because
+/// maximizing a hidden window can make it visible, also when Omnify starts in the tray.
+pub struct MaximizeOnFirstShow(pub AtomicBool);
+
 pub fn show<R: Runtime>(app: &AppHandle<R>) {
     if let Some(window) = app.get_webview_window("main") {
+        if app
+            .try_state::<MaximizeOnFirstShow>()
+            .is_some_and(|maximize| maximize.0.swap(false, Ordering::Relaxed))
+        {
+            let _ = window.maximize();
+        }
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();

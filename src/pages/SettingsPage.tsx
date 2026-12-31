@@ -15,6 +15,7 @@ import {
   saveAutostart,
   saveChimes,
   saveShortcut,
+  saveStartMaximized,
   saveTheme,
   type ChimeSettings,
   type Settings,
@@ -178,6 +179,23 @@ export default function SettingsPage({ settings, onChange, updater }: Props) {
               attempt("autostart", async () => {
                 await saveAutostart(autostart);
                 onChange({ autostart });
+              })
+            }
+          />
+        </Row>
+
+        <Row
+          title="Start maximized"
+          description="The window fills the screen the next time Omnify starts. Otherwise it opens in the center."
+          error={errors.startMaximized}
+        >
+          <Switch
+            label="Start maximized"
+            checked={settings.startMaximized}
+            onChange={(startMaximized) =>
+              attempt("startMaximized", async () => {
+                await saveStartMaximized(startMaximized);
+                onChange({ startMaximized });
               })
             }
           />

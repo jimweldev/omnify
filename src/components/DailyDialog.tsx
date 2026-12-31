@@ -135,7 +135,7 @@ export default function DailyDialog({ task, onDone, onClose }: Props) {
             <h3 className="text-sm font-medium">API requests (optional)</h3>
             <p className="mt-1 text-sm text-muted">
               Sent in order. Each one can use the vault and the responses before it. If one fails,
-              the rest are skipped.
+              the rest are skipped. If all of them work, the task is marked as done for the day.
             </p>
             {requests.length > 0 && (
               <div className="mt-3 flex items-center justify-between gap-6 rounded-xl border border-line px-4 py-3">

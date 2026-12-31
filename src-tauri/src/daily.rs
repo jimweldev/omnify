@@ -248,7 +248,7 @@ pub async fn daily_run_now(
     if task.sends_automatically() || task.action.requests.is_empty() {
         remind(&app, &task);
     }
-    Ok(run(&app, &task).await)
+    Ok(run(&app, &task, Local::now().date_naive()).await)
 }
 
 /// Sends requests that aren't saved yet, to see what they return.
@@ -301,9 +301,9 @@ async fn check(app: &AppHandle, now: DateTime<Local>) -> Result<(), String> {
         if due == Due::No || !claim(pool, &task, now.timestamp()).await? {
             continue;
         }
-        let alarm = task.latest_alarm(&now).unwrap_or(now).timestamp();
+        let alarm = task.latest_alarm(&now).unwrap_or(now);
         let missed = |message: &str| LastRun {
-            at: alarm,
+            at: alarm.timestamp(),
             status: RunStatus::Missed,
             message: message.into(),
         };
@@ -329,7 +329,7 @@ async fn check(app: &AppHandle, now: DateTime<Local>) -> Result<(), String> {
         }
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
-            let replies = run(&app, &task).await;
+            let replies = run(&app, &task, alarm.date_naive()).await;
             if replies.iter().any(|reply| !reply.ok) {
                 notify(&app, &format!("{} failed", task.name), &summarize(&replies));
             }
@@ -350,16 +350,24 @@ async fn claim(pool: &SqlitePool, task: &DailyTask, now: i64) -> Result<bool, St
         .map_err(|error| error.to_string())
 }
 
-/// Sends the requests, if there are any, and saves how it went.
-async fn run(app: &AppHandle, task: &DailyTask) -> Vec<Reply> {
+/// Sends the requests, if there are any, and saves how it went. If they all worked, the
+/// task is done for `day`, which is the alarm's own day even if midnight has passed.
+async fn run(app: &AppHandle, task: &DailyTask, day: NaiveDate) -> Vec<Reply> {
     let requests = &task.action.requests;
     let replies = match load_logins(app, &task.action.vault).await {
         Ok(logins) => request::send_all(requests, &logins).await,
         Err(message) => vec![Reply::failed(message)],
     };
+    let worked = replies.iter().all(|reply| reply.ok);
+    if worked
+        && !replies.is_empty()
+        && let Err(error) = mark_done(&app.state::<SettingsState>().pool, &task.id, day).await
+    {
+        eprintln!("could not mark a daily task as done: {error}");
+    }
     let last_run = LastRun {
         at: Local::now().timestamp(),
-        status: if replies.iter().all(|reply| reply.ok) {
+        status: if worked {
             RunStatus::Ok
         } else {
             RunStatus::Failed
@@ -368,6 +376,16 @@ async fn run(app: &AppHandle, task: &DailyTask) -> Vec<Reply> {
     };
     record(app, &task.id, &last_run).await;
     replies
+}
+
+async fn mark_done(pool: &SqlitePool, id: &str, day: NaiveDate) -> Result<(), String> {
+    sqlx::query("UPDATE daily_tasks SET done_on = ? WHERE id = ?")
+        .bind(day.to_string())
+        .bind(id)
+        .execute(pool)
+        .await
+        .map(|_| ())
+        .map_err(|error| error.to_string())
 }
 
 /// One line about the last request that was sent.
@@ -683,6 +701,13 @@ mod tests {
 
             assert!(claim(&pool, &tasks[1], 9).await.unwrap());
             assert!(!claim(&pool, &tasks[1], 9).await.unwrap());
+
+            let today = Local::now().date_naive();
+            for (day, done) in [(today.pred_opt().unwrap(), false), (today, true)] {
+                mark_done(&pool, &tasks[1].id, day).await.unwrap();
+                let tasks = list(&pool).await.unwrap();
+                assert_eq!((tasks[0].done_today, tasks[1].done_today), (false, done));
+            }
         });
     }
 

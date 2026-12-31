@@ -74,6 +74,7 @@ pub fn run() {
             settings::set_autostart,
             settings::set_chimes,
             settings::set_shortcut,
+            settings::set_start_maximized,
             settings::set_theme,
             vault::vault_copy,
             vault::vault_delete,
