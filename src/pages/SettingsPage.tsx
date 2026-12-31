@@ -1,14 +1,22 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { getVersion } from "@tauri-apps/api/app";
-import { Moon, Sun, type LucideIcon } from "lucide-react";
+import { Moon, Sun, Volume2, type LucideIcon } from "lucide-react";
+import { buttonClass } from "../components/buttons";
+import Segmented from "../components/Segmented";
 import ShortcutInput from "../components/ShortcutInput";
+import Switch from "../components/Switch";
+import VolumeSlider from "../components/VolumeSlider";
 import { getSetting, setSetting } from "../lib/db";
+import type { Phase } from "../lib/pomodoro";
 import {
   backupDatabase,
+  previewChime,
   restoreDatabase,
   saveAutostart,
+  saveChimes,
   saveShortcut,
   saveTheme,
+  type ChimeSettings,
   type Settings,
   type Theme,
 } from "../lib/settings";
@@ -20,8 +28,10 @@ const THEMES: { value: Theme; label: string; Icon: LucideIcon }[] = [
   { value: "dark", label: "Dark", Icon: Moon },
 ];
 
-const buttonClass =
-  "rounded-lg border border-line px-3.5 py-2 text-sm font-medium hover:bg-hover disabled:opacity-50";
+const CHIMES: { phase: Phase; title: string; description: string }[] = [
+  { phase: "work", title: "Work chime", description: "Three rising notes when work starts." },
+  { phase: "break", title: "Break chime", description: "Two falling notes when a break starts." },
+];
 
 function updaterMessage(state: UpdaterState): string {
   switch (state.status) {
@@ -93,6 +103,7 @@ export default function SettingsPage({ settings, onChange, updater }: Props) {
   const [lastChecked, setLastChecked] = useState<string | null>(null);
   const [backupPath, setBackupPath] = useState<string | null>(null);
   const [dataBusy, setDataBusy] = useState(false);
+  const [chimePlaying, setChimePlaying] = useState(false);
   const { state, checkForUpdate, install } = updater;
   const updateBusy = state.status === "checking" || state.status === "installing";
 
@@ -116,6 +127,19 @@ export default function SettingsPage({ settings, onChange, updater }: Props) {
       await saveShortcut(keys);
       onChange({ shortcut: keys, shortcutError: null });
     });
+
+  const changeChimes = (row: string, changes: Partial<ChimeSettings>) =>
+    attempt(row, async () => {
+      const chimes = { ...settings.chimes, ...changes };
+      await saveChimes(chimes);
+      onChange({ chimes });
+    });
+
+  async function playChime(phase: Phase) {
+    setChimePlaying(true);
+    await attempt(phase, () => previewChime(phase));
+    setChimePlaying(false);
+  }
 
   async function changeData(action: () => Promise<void>) {
     setDataBusy(true);
@@ -146,58 +170,31 @@ export default function SettingsPage({ settings, onChange, updater }: Props) {
           }
           error={errors.autostart}
         >
-          <button
-            type="button"
-            role="switch"
-            aria-label="Start automatically"
-            aria-checked={settings.autostart}
+          <Switch
+            label="Start automatically"
+            checked={settings.autostart}
             disabled={!settings.autostartSupported}
-            onClick={() =>
+            onChange={(autostart) =>
               attempt("autostart", async () => {
-                await saveAutostart(!settings.autostart);
-                onChange({ autostart: !settings.autostart });
+                await saveAutostart(autostart);
+                onChange({ autostart });
               })
             }
-            className={`h-6 w-11 rounded-full p-0.5 transition-colors disabled:opacity-50 ${
-              settings.autostart ? "bg-ink" : "bg-line-strong"
-            }`}
-          >
-            <span
-              className={`block size-5 rounded-full bg-surface transition-transform ${
-                settings.autostart ? "translate-x-5" : ""
-              }`}
-            />
-          </button>
+          />
         </Row>
 
         <Row title="Theme" error={errors.theme}>
-          <div
-            role="radiogroup"
-            aria-label="Theme"
-            className="flex rounded-lg border border-line p-1"
-          >
-            {THEMES.map(({ value, label, Icon }) => (
-              <label
-                key={value}
-                className="flex items-center gap-2 rounded-md px-3 py-1 text-sm font-medium text-muted hover:text-ink has-checked:bg-ink has-checked:text-surface has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
-              >
-                <input
-                  type="radio"
-                  name="theme"
-                  className="sr-only"
-                  checked={settings.theme === value}
-                  onChange={() =>
-                    attempt("theme", async () => {
-                      await saveTheme(value);
-                      onChange({ theme: value });
-                    })
-                  }
-                />
-                <Icon size={15} strokeWidth={2} aria-hidden="true" />
-                {label}
-              </label>
-            ))}
-          </div>
+          <Segmented
+            label="Theme"
+            value={settings.theme}
+            options={THEMES}
+            onChange={(theme) =>
+              attempt("theme", async () => {
+                await saveTheme(theme);
+                onChange({ theme });
+              })
+            }
+          />
         </Row>
 
         <Row
@@ -218,13 +215,41 @@ export default function SettingsPage({ settings, onChange, updater }: Props) {
         </Row>
       </Section>
 
+      <Section title="Pomodoro">
+        {CHIMES.map(({ phase, title, description }) => (
+          <Row key={phase} title={title} description={description} error={errors[phase]}>
+            <button
+              type="button"
+              aria-label={`Play the ${title.toLowerCase()}`}
+              className={`mr-2 flex items-center gap-2 ${buttonClass}`}
+              disabled={chimePlaying}
+              onClick={() => playChime(phase)}
+            >
+              <Volume2 size={15} strokeWidth={2} aria-hidden="true" />
+              Play
+            </button>
+            <Switch
+              label={title}
+              checked={settings.chimes[phase]}
+              onChange={(enabled) => changeChimes(phase, { [phase]: enabled })}
+            />
+          </Row>
+        ))}
+        <Row title="Chime volume" error={errors.volume}>
+          <VolumeSlider
+            value={settings.chimes.volume}
+            onCommit={(volume) => changeChimes("volume", { volume })}
+          />
+        </Row>
+      </Section>
+
       <Section title="Data">
         <Row
           title="Backup"
           description={
             backupPath
               ? `Saved to ${backupPath}`
-              : "Restoring replaces all current data and restarts Omnify."
+              : "Restoring replaces all current data and restarts Omnify. Vault credentials in a backup can only be read by your Windows account on this PC."
           }
           error={errors.data}
         >

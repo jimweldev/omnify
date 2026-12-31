@@ -1,7 +1,16 @@
-import { Settings, Timer } from "lucide-react";
+import type { ReactNode } from "react";
+import {
+  AlarmClock,
+  KeyRound,
+  NotebookPen,
+  Settings,
+  SquareKanban,
+  Timer,
+  type LucideIcon,
+} from "lucide-react";
 import { PHASE_LABEL, pomodoroAt, useNow } from "../lib/pomodoro";
 
-export type Page = "pomodoro" | "settings";
+export type Page = "pomodoro" | "todo" | "daily" | "notes" | "vault" | "settings";
 
 interface Props {
   page: Page;
@@ -24,32 +33,31 @@ function TimeLeft() {
 }
 
 export default function Sidebar({ page, onNavigate }: Props) {
-  const itemClass = (id: Page) =>
-    `flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm ${
-      page === id ? "bg-surface font-medium shadow-xs" : "text-muted hover:bg-hover hover:text-ink"
-    }`;
+  const item = (id: Page, label: string, Icon: LucideIcon, extra?: ReactNode) => (
+    <button
+      type="button"
+      aria-current={page === id ? "page" : undefined}
+      onClick={() => onNavigate(id)}
+      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm ${
+        page === id
+          ? "bg-surface font-medium shadow-xs"
+          : "text-muted hover:bg-hover hover:text-ink"
+      }`}
+    >
+      <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+      {label}
+      {extra}
+    </button>
+  );
 
   return (
     <nav aria-label="Main" className="flex w-52 shrink-0 flex-col gap-1 px-2 pt-1 pb-3">
-      <button
-        type="button"
-        aria-current={page === "pomodoro" ? "page" : undefined}
-        onClick={() => onNavigate("pomodoro")}
-        className={itemClass("pomodoro")}
-      >
-        <Timer size={18} strokeWidth={1.75} aria-hidden="true" />
-        Pomodoro
-        <TimeLeft />
-      </button>
-      <button
-        type="button"
-        aria-current={page === "settings" ? "page" : undefined}
-        onClick={() => onNavigate("settings")}
-        className={`mt-auto ${itemClass("settings")}`}
-      >
-        <Settings size={18} strokeWidth={1.75} aria-hidden="true" />
-        Settings
-      </button>
+      {item("pomodoro", "Pomodoro", Timer, <TimeLeft />)}
+      {item("todo", "Todo", SquareKanban)}
+      {item("daily", "Daily tasks", AlarmClock)}
+      {item("notes", "Notes", NotebookPen)}
+      {item("vault", "Vault", KeyRound)}
+      <div className="mt-auto">{item("settings", "Settings", Settings)}</div>
     </nav>
   );
 }

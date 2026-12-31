@@ -1,8 +1,12 @@
 mod backup;
+mod chime;
+mod daily;
 mod db;
 mod pomodoro;
+mod request;
 mod settings;
 mod tray;
+mod vault;
 mod window;
 
 use tauri::Manager;
@@ -39,6 +43,8 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 .arg(window::AUTOSTART_ARG)
@@ -56,10 +62,24 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             backup::backup_database,
             backup::restore_database,
+            daily::daily_delete,
+            daily::daily_list,
+            daily::daily_run_now,
+            daily::daily_save,
+            daily::daily_set_done,
+            daily::daily_set_enabled,
+            daily::daily_test,
             settings::get_settings,
+            settings::preview_chime,
             settings::set_autostart,
+            settings::set_chimes,
             settings::set_shortcut,
             settings::set_theme,
+            vault::vault_copy,
+            vault::vault_delete,
+            vault::vault_get,
+            vault::vault_list,
+            vault::vault_save,
             window::set_show_on_next_start,
         ])
         .on_window_event(window::hide_on_close)
@@ -70,6 +90,7 @@ pub fn run() {
             settings::init(app, pool)?;
             tray::create(app)?;
             pomodoro::start(app.clone());
+            daily::start(app.clone());
             window::show_on_start(app);
             Ok(())
         })

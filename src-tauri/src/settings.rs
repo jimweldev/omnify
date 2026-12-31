@@ -6,7 +6,13 @@ use tauri::{AppHandle, Manager, State, Theme as WindowTheme, window::Color};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
+use crate::{
+    chime::{self, ChimeSettings},
+    pomodoro::Phase,
+};
+
 const THEME_KEY: &str = "theme";
+const CHIMES_KEY: &str = "pomodoro.chimes";
 const SHORTCUT_KEY: &str = "shortcut.open";
 const DEFAULT_SHORTCUT: &str = "Ctrl+Shift+Space";
 
@@ -45,6 +51,7 @@ struct ActiveShortcut {
 
 pub struct SettingsState {
     pub pool: SqlitePool,
+    chimes: Mutex<ChimeSettings>,
     shortcut: Mutex<ActiveShortcut>,
 }
 
@@ -52,6 +59,7 @@ pub struct SettingsState {
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     theme: Theme,
+    chimes: ChimeSettings,
     shortcut: String,
     default_shortcut: &'static str,
     shortcut_error: Option<String>,
@@ -61,9 +69,10 @@ pub struct Settings {
 
 /// Applies the saved settings. Runs before the window is shown.
 pub fn init(app: &AppHandle, pool: SqlitePool) -> sqlx::Result<()> {
-    let (theme, keys) = tauri::async_runtime::block_on(async {
+    let (theme, chimes, keys) = tauri::async_runtime::block_on(async {
         Ok::<_, sqlx::Error>((
             read(&pool, THEME_KEY).await?,
+            read(&pool, CHIMES_KEY).await?,
             read(&pool, SHORTCUT_KEY).await?,
         ))
     })?;
@@ -74,6 +83,11 @@ pub fn init(app: &AppHandle, pool: SqlitePool) -> sqlx::Result<()> {
     let error = register_shortcut(app, &keys).err();
     app.manage(SettingsState {
         pool,
+        chimes: Mutex::new(
+            chimes
+                .and_then(|json| serde_json::from_str(&json).ok())
+                .unwrap_or_default(),
+        ),
         shortcut: Mutex::new(ActiveShortcut { keys, error }),
     });
     Ok(())
@@ -90,6 +104,7 @@ pub async fn get_settings(
     let shortcut = state.shortcut.lock().unwrap();
     Ok(Settings {
         theme: theme.as_deref().map(Theme::parse).unwrap_or_default(),
+        chimes: *state.chimes.lock().unwrap(),
         shortcut: shortcut.keys.clone(),
         default_shortcut: DEFAULT_SHORTCUT,
         shortcut_error: shortcut.error.clone(),
@@ -154,6 +169,32 @@ pub async fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> 
         autostart.disable()
     }
     .map_err(|error| error.to_string())
+}
+
+pub fn chimes(app: &AppHandle) -> ChimeSettings {
+    *app.state::<SettingsState>().chimes.lock().unwrap()
+}
+
+#[tauri::command]
+pub async fn set_chimes(
+    state: State<'_, SettingsState>,
+    chimes: ChimeSettings,
+) -> Result<(), String> {
+    let json = serde_json::to_string(&chimes).map_err(|error| error.to_string())?;
+    write(&state.pool, CHIMES_KEY, &json)
+        .await
+        .map_err(|error| error.to_string())?;
+    *state.chimes.lock().unwrap() = chimes;
+    Ok(())
+}
+
+/// Lets the user hear a chime from Settings, also when it is switched off.
+#[tauri::command]
+pub async fn preview_chime(app: AppHandle, phase: Phase) -> Result<(), String> {
+    let chimes = chimes(&app);
+    tauri::async_runtime::spawn_blocking(move || chime::play(phase, chimes))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 fn apply_theme(app: &AppHandle, theme: Theme) {

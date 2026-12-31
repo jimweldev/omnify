@@ -1,9 +1,18 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { Phase } from "./pomodoro";
 
 export type Theme = "light" | "dark";
 
+export interface ChimeSettings {
+  work: boolean;
+  break: boolean;
+  /** Percent, 0 to 100. */
+  volume: number;
+}
+
 export interface Settings {
   theme: Theme;
+  chimes: ChimeSettings;
   shortcut: string;
   defaultShortcut: string;
   shortcutError: string | null;
@@ -13,6 +22,9 @@ export interface Settings {
 
 export const getSettings = () => invoke<Settings>("get_settings");
 export const saveTheme = (theme: Theme) => invoke<void>("set_theme", { theme });
+export const saveChimes = (chimes: ChimeSettings) => invoke<void>("set_chimes", { chimes });
+/** Resolves when the chime ends. */
+export const previewChime = (phase: Phase) => invoke<void>("preview_chime", { phase });
 export const saveShortcut = (keys: string) => invoke<void>("set_shortcut", { keys });
 export const saveAutostart = (enabled: boolean) => invoke<void>("set_autostart", { enabled });
 

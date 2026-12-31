@@ -30,3 +30,12 @@ export async function setSetting(key: string, value: string): Promise<void> {
     [key, value],
   );
 }
+
+let last: Promise<unknown> = Promise.resolve();
+
+/** Runs one at a time, so an older save can't land after a newer save, a read or a delete. */
+export function inOrder<T>(action: () => Promise<T>): Promise<T> {
+  const next = last.then(action, action);
+  last = next.catch(() => {});
+  return next;
+}

@@ -11,12 +11,38 @@ pub const DB_URL: &str = "sqlite:omnify.db";
 pub const DB_FILE: &str = "omnify.db";
 
 pub fn migrations() -> Vec<Migration> {
-    vec![Migration {
-        version: 1,
-        description: "create_settings",
-        sql: include_str!("../migrations/0001_create_settings.sql"),
-        kind: MigrationKind::Up,
-    }]
+    vec![
+        Migration {
+            version: 1,
+            description: "create_settings",
+            sql: include_str!("../migrations/0001_create_settings.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 2,
+            description: "create_vault_items",
+            sql: include_str!("../migrations/0002_create_vault_items.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 3,
+            description: "create_notes",
+            sql: include_str!("../migrations/0003_create_notes.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 4,
+            description: "create_todos",
+            sql: include_str!("../migrations/0004_create_todos.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 5,
+            description: "create_daily_tasks",
+            sql: include_str!("../migrations/0005_create_daily_tasks.sql"),
+            kind: MigrationKind::Up,
+        },
+    ]
 }
 
 pub fn latest_version() -> i64 {

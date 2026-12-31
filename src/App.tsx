@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
+import { APP_BODY_ID } from "./components/Dialog";
 import Sidebar, { type Page } from "./components/Sidebar";
 import TitleBar from "./components/TitleBar";
 import { getSettings, type Settings } from "./lib/settings";
 import { useUpdater } from "./lib/useUpdater";
+import DailyPage from "./pages/DailyPage";
+import NotesPage from "./pages/NotesPage";
 import PomodoroPage from "./pages/PomodoroPage";
 import SettingsPage from "./pages/SettingsPage";
+import TodoPage from "./pages/TodoPage";
+import VaultPage from "./pages/VaultPage";
 
 export default function App() {
   const [page, setPage] = useState<Page>("pomodoro");
@@ -28,12 +33,19 @@ export default function App() {
     <div className="flex h-screen flex-col bg-chrome text-ink">
       <TitleBar />
       {settings ? (
-        <div className="flex min-h-0 flex-1">
+        <div id={APP_BODY_ID} className="flex min-h-0 flex-1">
           <Sidebar page={page} onNavigate={setPage} />
-          <main className="min-w-0 flex-1 overflow-y-auto rounded-tl-xl border-t border-l border-line bg-surface p-8">
-            {page === "pomodoro" ? (
-              <PomodoroPage />
-            ) : (
+          <main
+            className={`min-w-0 flex-1 rounded-tl-xl border-t border-l border-line bg-surface ${
+              page === "notes" || page === "todo" ? "overflow-hidden" : "overflow-y-auto p-8"
+            }`}
+          >
+            {page === "pomodoro" && <PomodoroPage />}
+            {page === "todo" && <TodoPage />}
+            {page === "daily" && <DailyPage />}
+            {page === "notes" && <NotesPage />}
+            {page === "vault" && <VaultPage />}
+            {page === "settings" && (
               <SettingsPage
                 settings={settings}
                 onChange={(changes) =>
