@@ -19,6 +19,11 @@ npm run tauri dev
 Migrations live in `src-tauri/migrations` and are registered in `src-tauri/src/db.rs`.
 Never edit a released migration; add a new one.
 
+Development and the installed app use separate databases. On Windows:
+
+- Development (`npm run tauri dev`): `%APPDATA%\io.github.jimweldev.omnify.dev\omnify.db`
+- Installed app: `%APPDATA%\io.github.jimweldev.omnify\omnify.db`
+
 ## Updater signing (once, before the first release)
 
 1. Generate a key outside the repo: `npm run tauri signer generate -- -w <path outside the repo>/omnify.key`
