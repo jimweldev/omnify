@@ -32,3 +32,5 @@ jobs:
           releaseName: Omnify v__VERSION__
           releaseDraft: true
           prerelease: false
+          # One installer type, so an update always matches how the app was installed.
+          args: --bundles nsis

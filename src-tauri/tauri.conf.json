@@ -42,7 +42,7 @@
       ]
     },
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI2MEJENERBREVGMEU0MDYKUldRRzVQRGUydFFMSnFvSXNiQTNLRzBDSFRLR2JjUGhaL3F3aERja2J2YTd5eThOT0dRTlRkSDAK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDM5Q0ZGNDY5MzNDNDgzQTMKUldTamc4UXphZlRQT1NyRzdvNlFRRkxvcHYybjdPSENkZGl6SXRXTFI3WEhnK3BpN2tnYTBISWYK",
       "endpoints": [
         "https://github.com/jimweldev/omnify/releases/latest/download/latest.json"
       ],
