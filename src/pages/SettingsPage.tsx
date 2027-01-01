@@ -13,6 +13,7 @@ import {
   restoreDatabase,
   saveAutostart,
   saveChimes,
+  saveNotifications,
   saveShortcut,
   saveStartMaximized,
   saveTheme,
@@ -184,6 +185,23 @@ export default function SettingsPage({ settings, onChange, updater }: Props) {
               attempt("startMaximized", async () => {
                 await saveStartMaximized(startMaximized);
                 onChange({ startMaximized });
+              })
+            }
+          />
+        </Row>
+
+        <Row
+          title="Desktop notifications"
+          description="For daily tasks and requests that fail. The daily task alarm still plays when this is off."
+          error={errors.notifications}
+        >
+          <Switch
+            label="Desktop notifications"
+            checked={settings.notifications}
+            onChange={(notifications) =>
+              attempt("notifications", async () => {
+                await saveNotifications(notifications);
+                onChange({ notifications });
               })
             }
           />

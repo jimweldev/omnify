@@ -88,6 +88,7 @@ pub fn run() {
             settings::preview_chime,
             settings::set_autostart,
             settings::set_chimes,
+            settings::set_notifications,
             settings::set_shortcut,
             settings::set_start_maximized,
             settings::set_theme,

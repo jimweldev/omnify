@@ -502,6 +502,9 @@ fn remind(app: &AppHandle, task: &DailyTask) {
 }
 
 fn notify(app: &AppHandle, title: &str, body: &str) {
+    if !settings::notifications(app) {
+        return;
+    }
     let shown = app.notification().builder().title(title).body(body).show();
     if let Err(error) = shown {
         eprintln!("could not show a notification: {error}");

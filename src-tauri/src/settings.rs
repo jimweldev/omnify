@@ -1,4 +1,7 @@
-use std::sync::Mutex;
+use std::sync::{
+    Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
@@ -14,6 +17,7 @@ use crate::{
 
 const THEME_KEY: &str = "theme";
 const CHIMES_KEY: &str = "pomodoro.chimes";
+const NOTIFICATIONS_KEY: &str = "notifications";
 const START_MAXIMIZED_KEY: &str = "window.start_maximized";
 const SHORTCUT_KEY: &str = "shortcut.open";
 const DEFAULT_SHORTCUT: &str = "Ctrl+Shift+Space";
@@ -54,6 +58,7 @@ struct ActiveShortcut {
 pub struct SettingsState {
     pub pool: SqlitePool,
     chimes: Mutex<ChimeSettings>,
+    notifications: AtomicBool,
     shortcut: Mutex<ActiveShortcut>,
 }
 
@@ -68,16 +73,18 @@ pub struct Settings {
     autostart: bool,
     autostart_supported: bool,
     start_maximized: bool,
+    notifications: bool,
 }
 
 /// Applies the saved settings. Runs before the window is shown.
 pub fn init(app: &AppHandle, pool: SqlitePool) -> sqlx::Result<()> {
-    let (theme, chimes, keys, maximized) = tauri::async_runtime::block_on(async {
+    let (theme, chimes, keys, maximized, notifications) = tauri::async_runtime::block_on(async {
         Ok::<_, sqlx::Error>((
             read(&pool, THEME_KEY).await?,
             read(&pool, CHIMES_KEY).await?,
             read(&pool, SHORTCUT_KEY).await?,
             read_start_maximized(&pool).await?,
+            read(&pool, NOTIFICATIONS_KEY).await?,
         ))
     })?;
 
@@ -94,6 +101,7 @@ pub fn init(app: &AppHandle, pool: SqlitePool) -> sqlx::Result<()> {
                 .and_then(|json| serde_json::from_str(&json).ok())
                 .unwrap_or_default(),
         ),
+        notifications: (notifications.as_deref() != Some("false")).into(),
         shortcut: Mutex::new(ActiveShortcut { keys, error }),
     });
     Ok(())
@@ -120,6 +128,7 @@ pub async fn get_settings(
         autostart: AUTOSTART_SUPPORTED && app.autolaunch().is_enabled().unwrap_or(false),
         autostart_supported: AUTOSTART_SUPPORTED,
         start_maximized,
+        notifications: notifications(&app),
     })
 }
 
@@ -190,6 +199,25 @@ pub async fn set_start_maximized(
     write(&state.pool, START_MAXIMIZED_KEY, &enabled.to_string())
         .await
         .map_err(|error| error.to_string())
+}
+
+/// Whether to show desktop notifications. On unless the user switched them off.
+pub fn notifications(app: &AppHandle) -> bool {
+    app.state::<SettingsState>()
+        .notifications
+        .load(Ordering::Relaxed)
+}
+
+#[tauri::command]
+pub async fn set_notifications(
+    state: State<'_, SettingsState>,
+    enabled: bool,
+) -> Result<(), String> {
+    write(&state.pool, NOTIFICATIONS_KEY, &enabled.to_string())
+        .await
+        .map_err(|error| error.to_string())?;
+    state.notifications.store(enabled, Ordering::Relaxed);
+    Ok(())
 }
 
 pub fn chimes(app: &AppHandle) -> ChimeSettings {

@@ -19,6 +19,7 @@ export interface Settings {
   autostart: boolean;
   autostartSupported: boolean;
   startMaximized: boolean;
+  notifications: boolean;
 }
 
 export const getSettings = () => invoke<Settings>("get_settings");
@@ -31,6 +32,9 @@ export const saveAutostart = (enabled: boolean) => invoke<void>("set_autostart",
 /** Used the next time Omnify starts. */
 export const saveStartMaximized = (enabled: boolean) =>
   invoke<void>("set_start_maximized", { enabled });
+/** Whether to show desktop notifications. */
+export const saveNotifications = (enabled: boolean) =>
+  invoke<void>("set_notifications", { enabled });
 
 /** Resolves to the backup's path, or null if cancelled. */
 export const backupDatabase = () => invoke<string | null>("backup_database");

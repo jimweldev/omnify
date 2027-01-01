@@ -10,7 +10,7 @@ A productivity desktop app built with Tauri 2, React, TypeScript, Tailwind CSS a
 - **Notes** with a rich text editor that saves as you type. Notes are not encrypted.
 - **Vault** for logins, API keys, client IDs, website cookies and other secrets, encrypted with XChaCha20-Poly1305. There is no master password: the key is kept in Windows Credential Manager, so anyone using your signed-in Windows account can open the vault, and a backup can't be decrypted on another PC.
 - **Tray:** closing the window keeps Omnify running in the tray. Use Quit in the tray menu to exit.
-- **Settings:** automatic start, starting maximized, light or dark theme, a global shortcut (Ctrl+Shift+Space), backup and restore, and updates. Omnify checks for updates when it starts or its window is opened, and shows a badge when there is one.
+- **Settings:** automatic start, starting maximized, desktop notifications, light or dark theme, a global shortcut (Ctrl+Shift+Space), backup and restore, and updates. Omnify checks for updates when it starts or its window is opened, and shows a badge when there is one.
 
 ## Development
 
