@@ -42,6 +42,18 @@ pub fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0005_create_daily_tasks.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 6,
+            description: "organize_notes",
+            sql: include_str!("../migrations/0006_organize_notes.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 7,
+            description: "create_note_images",
+            sql: include_str!("../migrations/0007_create_note_images.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
