@@ -1,10 +1,11 @@
 import { useId, useRef } from "react";
 import { Trash2 } from "lucide-react";
-import { METHODS, type ApiRequest, type Reply } from "../lib/daily";
+import { METHODS, type ApiRequest, type DailyDraft, type Reply } from "../lib/daily";
 import { insertGroups, type InsertGroup, type InsertOption } from "../lib/requestValues";
 import type { CredentialSummary } from "../lib/vault";
 import { iconButtonClass } from "./buttons";
-import Field, { inputClass } from "./Field";
+import Field, { errorProps, FieldError, inputClass } from "./Field";
+import { errorOf, withForm } from "./form";
 import ReplyView from "./ReplyView";
 
 interface TextFieldProps {
@@ -13,7 +14,7 @@ interface TextFieldProps {
   onChange: (value: string) => void;
   groups: InsertGroup[];
   placeholder?: string;
-  required?: boolean;
+  error?: string;
   /** One line if left out. */
   rows?: number;
 }
@@ -25,7 +26,7 @@ function TextField({
   onChange,
   groups,
   placeholder,
-  required,
+  error,
   rows,
 }: TextFieldProps) {
   const id = useId();
@@ -54,13 +55,13 @@ function TextField({
     ref: field,
     value,
     placeholder,
-    required,
     spellCheck: false,
     className: inputClass,
+    ...errorProps(`${id}-error`, error),
   };
   return (
     <div>
-      <div className="mb-1.5 flex items-center justify-between gap-4">
+      <div className="mb-1.5 flex h-5 items-center justify-between gap-4">
         <label htmlFor={id} className="text-sm font-medium">
           {label}
         </label>
@@ -94,122 +95,155 @@ function TextField({
       ) : (
         <input {...props} onChange={(event) => onChange(event.target.value)} />
       )}
+      <FieldError id={`${id}-error`} message={error} />
     </div>
   );
 }
 
 interface Props {
-  /** Counts from 1. */
-  number: number;
-  request: ApiRequest;
+  index: number;
   credentials: CredentialSummary[];
   /** The known response fields of each request before this one. */
   earlier: string[][];
   /** How it went in the last test. */
   reply: Reply | undefined;
-  onChange: (request: ApiRequest) => void;
   onRemove: () => void;
 }
 
-export default function RequestFields({
-  number,
-  request,
-  credentials,
-  earlier,
-  reply,
-  onChange,
-  onRemove,
-}: Props) {
-  const fieldsId = useId();
-  const change = (changes: Partial<ApiRequest>) => onChange({ ...request, ...changes });
+/** One request of a daily task. */
+const RequestFields = withForm({
+  // These are only used for their types.
+  defaultValues: {} as DailyDraft,
+  props: {} as Props,
+  render: function Render({ form, index, credentials, earlier, reply, onRemove }) {
+    const fieldsId = useId();
+    const checkErrorId = useId();
+    const number = index + 1;
 
-  return (
-    <fieldset className="rounded-xl border border-line px-4 pt-2 pb-4">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold">Request {number}</h3>
-        <button
-          type="button"
-          aria-label={`Remove request ${number}`}
-          title="Remove"
-          className={`-mr-2 ${iconButtonClass}`}
-          onClick={onRemove}
-        >
-          <Trash2 size={16} />
-        </button>
-      </div>
-      <div className="mt-1 space-y-4">
-        <div className="flex items-end gap-2">
-          <Field label="Method">
-            <select
-              value={request.method}
-              onChange={(event) => change({ method: event.target.value as ApiRequest["method"] })}
-              className={inputClass}
-            >
-              {METHODS.map((method) => (
-                <option key={method}>{method}</option>
-              ))}
-            </select>
-          </Field>
-          <div className="min-w-0 flex-1">
-            <TextField
-              label="URL"
-              required
-              placeholder="https://"
-              value={request.url}
-              onChange={(url) => change({ url })}
-              groups={insertGroups("url", credentials, earlier)}
-            />
+    return (
+      <fieldset className="rounded-xl border border-line px-4 pt-2 pb-4">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold">Request {number}</h3>
+          <button
+            type="button"
+            aria-label={`Remove request ${number}`}
+            title="Remove"
+            className={`-mr-2 ${iconButtonClass}`}
+            onClick={onRemove}
+          >
+            <Trash2 size={16} />
+          </button>
+        </div>
+        <div className="mt-1 space-y-4">
+          <div className="flex items-start gap-2">
+            <form.Field name={`requests[${index}].method`}>
+              {({ state, handleChange }) => (
+                <Field label="Method">
+                  <select
+                    value={state.value}
+                    onChange={(event) =>
+                      handleChange(event.target.value as ApiRequest["method"])
+                    }
+                    className={inputClass}
+                  >
+                    {METHODS.map((method) => (
+                      <option key={method}>{method}</option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+            </form.Field>
+            <div className="min-w-0 flex-1">
+              <form.Field name={`requests[${index}].url`}>
+                {({ state, handleChange }) => (
+                  <TextField
+                    label="URL"
+                    error={errorOf(state)}
+                    placeholder="https://"
+                    value={state.value}
+                    onChange={handleChange}
+                    groups={insertGroups("url", credentials, earlier)}
+                  />
+                )}
+              </form.Field>
+            </div>
+          </div>
+          <form.Field name={`requests[${index}].headers`}>
+            {({ state, handleChange }) => (
+              <TextField
+                label="Headers (optional)"
+                rows={2}
+                placeholder="Name: value"
+                value={state.value}
+                onChange={handleChange}
+                groups={insertGroups("headers", credentials, earlier)}
+              />
+            )}
+          </form.Field>
+          <form.Field name={`requests[${index}].body`}>
+            {({ state, handleChange }) => (
+              <TextField
+                label="Body (optional)"
+                rows={4}
+                value={state.value}
+                onChange={handleChange}
+                groups={insertGroups("body", credentials, earlier)}
+              />
+            )}
+          </form.Field>
+          <div role="group" aria-label="Success check">
+            <p className="text-sm font-medium">Success check (optional)</p>
+            <p className="mt-1 mb-2 text-sm text-muted">
+              For servers that answer 200 OK even when something failed. Separate several
+              accepted values with commas.
+            </p>
+            <form.Field name={`requests[${index}].checkField`}>
+              {(field) => (
+                <form.Field name={`requests[${index}].checkValues`}>
+                  {(values) => (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <input
+                          aria-label="Response field"
+                          placeholder="Response field"
+                          list={fieldsId}
+                          spellCheck={false}
+                          value={field.state.value}
+                          onChange={(event) => field.handleChange(event.target.value)}
+                          className={inputClass}
+                          {...errorProps(checkErrorId, errorOf(field.state))}
+                        />
+                        <datalist id={fieldsId}>
+                          {reply?.fields.map((name) => (
+                            <option key={name} value={name} />
+                          ))}
+                        </datalist>
+                        <span className="shrink-0 text-sm">must be</span>
+                        <input
+                          aria-label="Accepted values"
+                          placeholder="Value"
+                          spellCheck={false}
+                          value={values.state.value}
+                          onChange={(event) => values.handleChange(event.target.value)}
+                          className={inputClass}
+                          {...errorProps(checkErrorId, errorOf(values.state))}
+                        />
+                      </div>
+                      <FieldError
+                        id={checkErrorId}
+                        message={errorOf(field.state) ?? errorOf(values.state)}
+                      />
+                    </>
+                  )}
+                </form.Field>
+              )}
+            </form.Field>
           </div>
         </div>
-        <TextField
-          label="Headers (optional)"
-          rows={2}
-          placeholder="Name: value"
-          value={request.headers}
-          onChange={(headers) => change({ headers })}
-          groups={insertGroups("headers", credentials, earlier)}
-        />
-        <TextField
-          label="Body (optional)"
-          rows={4}
-          value={request.body}
-          onChange={(body) => change({ body })}
-          groups={insertGroups("body", credentials, earlier)}
-        />
-        <div role="group" aria-label="Success check">
-          <p className="text-sm font-medium">Success check (optional)</p>
-          <p className="mt-1 mb-2 text-sm text-muted">
-            For servers that answer 200 OK even when something failed. Separate several accepted
-            values with commas.
-          </p>
-          <div className="flex items-center gap-2">
-            <input
-              aria-label="Response field"
-              placeholder="Response field"
-              list={fieldsId}
-              spellCheck={false}
-              value={request.checkField}
-              onChange={(event) => change({ checkField: event.target.value })}
-              className={inputClass}
-            />
-            <datalist id={fieldsId}>
-              {reply?.fields.map((field) => (
-                <option key={field} value={field} />
-              ))}
-            </datalist>
-            <span className="shrink-0 text-sm">must be</span>
-            <input
-              aria-label="Accepted values"
-              placeholder="Value"
-              spellCheck={false}
-              value={request.checkValues}
-              onChange={(event) => change({ checkValues: event.target.value })}
-              className={inputClass}
-            />
-          </div>
-        </div>
-      </div>
-      {reply && <ReplyView number={number} reply={reply} />}
-    </fieldset>
-  );
-}
+        {reply && <ReplyView number={number} reply={reply} />}
+      </fieldset>
+    );
+  },
+});
+
+export default RequestFields;

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { AlarmClock, Check, Pencil, Play, Plus } from "lucide-react";
 import { iconButtonClass, primaryButtonClass } from "../components/buttons";
 import DailyDialog from "../components/DailyDialog";
-import ReplyView from "../components/ReplyView";
 import Switch from "../components/Switch";
 import {
   describeDays,
@@ -13,9 +12,8 @@ import {
   setDailyDone,
   setDailyEnabled,
   type DailyTask,
-  type Reply,
 } from "../lib/daily";
-import { showError } from "../lib/toast";
+import { showError, showReplies } from "../lib/toast";
 
 function describeTask({ days, requests, autoSend }: DailyTask) {
   if (!requests.length) return describeDays(days);
@@ -38,7 +36,6 @@ export default function DailyPage() {
   // Adds a task unless `task` is set.
   const [dialog, setDialog] = useState<{ task: DailyTask | null } | null>(null);
   const [running, setRunning] = useState<string | null>(null);
-  const [result, setResult] = useState<{ id: string; replies: Reply[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(
@@ -70,10 +67,9 @@ export default function DailyPage() {
     await load();
   }
 
-  async function run(id: string) {
+  async function run({ id, name }: DailyTask) {
     setRunning(id);
-    setResult(null);
-    await attempt(async () => setResult({ id, replies: await runDailyNow(id) }));
+    await attempt(async () => showReplies(name, await runDailyNow(id)));
     setRunning(null);
   }
 
@@ -168,7 +164,7 @@ export default function DailyPage() {
                     title={task.requests.length && !task.autoSend ? "Send requests" : "Run now"}
                     disabled={running !== null}
                     className={`${iconButtonClass} disabled:opacity-40`}
-                    onClick={() => run(task.id)}
+                    onClick={() => run(task)}
                   >
                     <Play size={17} />
                   </button>
@@ -188,10 +184,6 @@ export default function DailyPage() {
                   onChange={(enabled) => attempt(() => setDailyEnabled(task.id, enabled))}
                 />
               </div>
-              {result?.id === task.id &&
-                result.replies.map((reply, index) => (
-                  <ReplyView key={index} number={index + 1} reply={reply} />
-                ))}
             </li>
           ))}
         </ul>
@@ -203,7 +195,6 @@ export default function DailyPage() {
           onClose={() => setDialog(null)}
           onDone={() => {
             setDialog(null);
-            setResult(null);
             load();
           }}
         />

@@ -1,9 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
+import { useSelector } from "@tanstack/react-form";
 import { Eye, EyeOff, LogIn } from "lucide-react";
 import { toast } from "sonner";
+import { z } from "zod";
 import { buttonClass, iconButtonClass, primaryButtonClass } from "./buttons";
 import Dialog from "./Dialog";
-import Field, { inputClass } from "./Field";
+import { required, submitWith, useAppForm, validationLogic } from "./form";
 import { KIND_ICON } from "./kindIcon";
 import Segmented from "./Segmented";
 import {
@@ -25,6 +27,32 @@ const KINDS: { value: CredentialKind; label: string; hint: string }[] = [
   { value: "cookies", label: "Cookies", hint: "A website's cookies, for requests that need you signed in." },
 ];
 const KIND_OPTIONS = KINDS.map((kind) => ({ ...kind, Icon: KIND_ICON[kind.value] }));
+
+const common = {
+  name: required("Enter a name"),
+  username: z.string(),
+  url: z.string(),
+  notes: z.string(),
+  cookieNames: z.string(),
+};
+/** The secret isn't trimmed, because spaces can be part of it. */
+const secret = (message: string) => z.string().min(1, message);
+const SCHEMA = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("login"), ...common, secret: secret("Enter a password") }),
+  z.object({ kind: z.literal("secret"), ...common, secret: secret("Enter a secret") }),
+  z.object({
+    kind: z.literal("client"),
+    ...common,
+    username: required("Enter a client ID"),
+    secret: secret("Enter a client secret"),
+  }),
+  z.object({
+    kind: z.literal("cookies"),
+    ...common,
+    url: required("Enter the website's address"),
+    secret: secret("Sign in to get the cookies, or paste them"),
+  }),
+]);
 
 const EMPTY: Credential = {
   kind: "login",
@@ -50,16 +78,29 @@ interface Props {
 }
 
 export default function CredentialDialog({ editing, onDone }: Props) {
-  const [draft, setDraft] = useState(editing?.credential ?? EMPTY);
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [signInStatus, setSignInStatus] = useState<string | null>(null);
 
-  const usernameLabel = USERNAME_LABEL[draft.kind];
+  const form = useAppForm({
+    defaultValues: editing?.credential ?? EMPTY,
+    validationLogic,
+    validators: { onDynamic: SCHEMA },
+    onSubmit: ({ value }) =>
+      run(async () => {
+        await saveCredential(editing?.id ?? null, value);
+        onDone("Credential saved");
+      }),
+  });
+  const kind = useSelector(form.store, (state) => state.values.kind);
+  const hasUrl = useSelector(form.store, (state) => !!state.values.url.trim());
+  const usernameLabel = USERNAME_LABEL[kind];
 
-  const change = (changes: Partial<Credential>) =>
-    setDraft((current) => ({ ...current, ...changes }));
+  // Each type has its own fields, and a field that has just appeared has lost its message.
+  useEffect(() => {
+    form.validate("change");
+  }, [form, kind]);
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -72,14 +113,6 @@ export default function CredentialDialog({ editing, onDone }: Props) {
     }
   }
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    run(async () => {
-      await saveCredential(editing?.id ?? null, draft);
-      onDone("Credential saved");
-    });
-  }
-
   const handleDelete = (id: string) =>
     run(async () => {
       if (await deleteCredential(id)) onDone("Credential deleted");
@@ -90,8 +123,9 @@ export default function CredentialDialog({ editing, onDone }: Props) {
     run(async () => {
       setSignInStatus("Sign in, then close that window. Omnify gets the cookies when it closes.");
       try {
-        const cookies = await signIn(draft.url, draft.cookieNames);
-        change({ secret: cookies.header });
+        const { url, cookieNames } = form.state.values;
+        const cookies = await signIn(url, cookieNames);
+        form.setFieldValue("secret", cookies.header);
         setSignInStatus(describeCookies(cookies));
       } catch (reason) {
         setSignInStatus(null);
@@ -108,15 +142,14 @@ export default function CredentialDialog({ editing, onDone }: Props) {
     });
 
   const urlField = (
-    <Field label={draft.kind === "cookies" ? "Website" : "URL (optional)"}>
-      <input
-        className={inputClass}
-        required={draft.kind === "cookies"}
-        placeholder={draft.kind === "cookies" ? "https://" : undefined}
-        value={draft.url}
-        onChange={(event) => change({ url: event.target.value })}
-      />
-    </Field>
+    <form.AppField name="url">
+      {(field) => (
+        <field.Input
+          label={kind === "cookies" ? "Website" : "URL (optional)"}
+          placeholder={kind === "cookies" ? "https://" : undefined}
+        />
+      )}
+    </form.AppField>
   );
 
   // Autofill and spell check are off so nothing typed here is stored or sent elsewhere.
@@ -127,55 +160,49 @@ export default function CredentialDialog({ editing, onDone }: Props) {
         if (!busy) onDone();
       }}
     >
-      <form onSubmit={handleSubmit} autoComplete="off" spellCheck={false}>
+      <form
+        noValidate
+        onSubmit={submitWith(form)}
+        autoComplete="off"
+        spellCheck={false}
+      >
         <div className="space-y-5 px-6 pt-1 pb-6">
           <div>
             <Segmented
               label="Type"
-              value={draft.kind}
+              value={kind}
               options={KIND_OPTIONS}
-              onChange={(kind) => change({ kind })}
+              onChange={(value) => form.setFieldValue("kind", value)}
             />
             <p className="mt-2 text-sm text-muted">
-              {KINDS.find((kind) => kind.value === draft.kind)?.hint}
+              {KINDS.find(({ value }) => value === kind)?.hint}
             </p>
           </div>
-          <Field label="Name">
-            <input
-              className={inputClass}
-              data-autofocus
-              required
-              value={draft.name}
-              onChange={(event) => change({ name: event.target.value })}
-            />
-          </Field>
+          <form.AppField name="name">
+            {(field) => <field.Input label="Name" data-autofocus />}
+          </form.AppField>
           {usernameLabel && (
-            <Field label={usernameLabel}>
-              <input
-                className={inputClass}
-                required={draft.kind === "client"}
-                value={draft.username}
-                onChange={(event) => change({ username: event.target.value })}
-              />
-            </Field>
+            <form.AppField name="username">
+              {(field) => <field.Input label={usernameLabel} />}
+            </form.AppField>
           )}
-          {draft.kind === "cookies" && (
+          {kind === "cookies" && (
             <>
               {urlField}
-              <Field label="Cookie names (optional)">
-                <input
-                  className={inputClass}
-                  placeholder="Separate with commas, or leave empty for all"
-                  value={draft.cookieNames}
-                  onChange={(event) => change({ cookieNames: event.target.value })}
-                />
-              </Field>
+              <form.AppField name="cookieNames">
+                {(field) => (
+                  <field.Input
+                    label="Cookie names (optional)"
+                    placeholder="Separate with commas, or leave empty for all"
+                  />
+                )}
+              </form.AppField>
               <div>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     className={`flex items-center gap-2 ${buttonClass}`}
-                    disabled={busy || !draft.url.trim()}
+                    disabled={busy || !hasUrl}
                     onClick={handleSignIn}
                   >
                     <LogIn size={16} aria-hidden="true" />
@@ -198,38 +225,32 @@ export default function CredentialDialog({ editing, onDone }: Props) {
               </div>
             </>
           )}
-          <div className="flex items-end gap-2">
+          <div className="flex items-start gap-2">
             <div className="flex-1">
-              <Field label={SECRET_LABEL[draft.kind]}>
-                <input
-                  className={inputClass}
-                  type={visible ? "text" : "password"}
-                  autoComplete="new-password"
-                  required
-                  value={draft.secret}
-                  onChange={(event) => change({ secret: event.target.value })}
-                />
-              </Field>
+              <form.AppField name="secret">
+                {(field) => (
+                  <field.Input
+                    label={SECRET_LABEL[kind]}
+                    type={visible ? "text" : "password"}
+                    autoComplete="new-password"
+                  />
+                )}
+              </form.AppField>
             </div>
             <button
               type="button"
               aria-label={visible ? "Hide" : "Show"}
               title={visible ? "Hide" : "Show"}
-              className={iconButtonClass}
+              className={`mt-6.5 ${iconButtonClass}`}
               onClick={() => setVisible(!visible)}
             >
               {visible ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </div>
-          {draft.kind !== "cookies" && urlField}
-          <Field label="Notes (optional)">
-            <textarea
-              className={inputClass}
-              rows={3}
-              value={draft.notes}
-              onChange={(event) => change({ notes: event.target.value })}
-            />
-          </Field>
+          {kind !== "cookies" && urlField}
+          <form.AppField name="notes">
+            {(field) => <field.TextArea label="Notes (optional)" rows={3} />}
+          </form.AppField>
         </div>
 
         {error && (

@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { z } from "zod";
 import type { Todo } from "../lib/todos";
 import { buttonClass, primaryButtonClass } from "./buttons";
 import Dialog from "./Dialog";
-import Field, { inputClass } from "./Field";
+import { required, submitWith, useAppForm, validationLogic } from "./form";
+
+const SCHEMA = z.object({ title: required("Enter a task") });
 
 interface Props {
   /** The task to edit, or null to add one. */
@@ -13,27 +15,20 @@ interface Props {
 }
 
 export default function TodoDialog({ todo, onSave, onDelete, onClose }: Props) {
-  const [title, setTitle] = useState(todo?.title ?? "");
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (title.trim()) onSave(title.trim());
-  }
+  const form = useAppForm({
+    defaultValues: { title: todo?.title ?? "" },
+    validationLogic,
+    validators: { onDynamic: SCHEMA },
+    onSubmit: ({ value }) => onSave(value.title.trim()),
+  });
 
   return (
     <Dialog title={todo ? "Edit task" : "Add task"} onClose={onClose}>
-      <form onSubmit={handleSubmit}>
+      <form noValidate onSubmit={submitWith(form)}>
         <div className="px-6 pb-6">
-          <Field label="Task">
-            <input
-              data-autofocus
-              required
-              autoComplete="off"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              className={inputClass}
-            />
-          </Field>
+          <form.AppField name="title">
+            {(field) => <field.Input label="Task" data-autofocus autoComplete="off" />}
+          </form.AppField>
         </div>
         <div className="flex gap-2 border-t border-line px-6 py-4">
           <button type="submit" className={primaryButtonClass}>

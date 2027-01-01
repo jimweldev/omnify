@@ -1,13 +1,17 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState } from "react";
+import { useSelector } from "@tanstack/react-form";
 import { Plus } from "lucide-react";
+import { z } from "zod";
 import {
   ALL_DAYS,
   DAYS,
   deleteDaily,
   formatTime,
+  METHODS,
   saveDaily,
   testRequests,
   type ApiRequest,
+  type DailyDraft,
   type DailyTask,
   type Reply,
 } from "../lib/daily";
@@ -15,9 +19,47 @@ import { removeRequest } from "../lib/requestValues";
 import { listCredentials, type CredentialSummary } from "../lib/vault";
 import { buttonClass, primaryButtonClass } from "./buttons";
 import Dialog from "./Dialog";
-import Field, { inputClass } from "./Field";
+import { errorProps, FieldError } from "./Field";
+import { errorOf, required, submitWith, useAppForm, validationLogic } from "./form";
 import RequestFields from "./RequestFields";
 import Switch from "./Switch";
+
+/** What the values can be filled in with is checked in src-tauri/src/request.rs. */
+const REQUEST_SCHEMA = z
+  .object({
+    method: z.enum(METHODS),
+    url: required("Enter a URL").regex(
+      /^https?:\/\/./i,
+      "Enter a full URL, starting with https://",
+    ),
+    headers: z.string(),
+    body: z.string(),
+    checkField: z.string().trim(),
+    checkValues: z.string().trim(),
+  })
+  .superRefine(({ checkField, checkValues }, context) => {
+    if (checkValues && !checkField) {
+      context.addIssue({
+        code: "custom",
+        path: ["checkField"],
+        message: "Enter the response field, or clear the value",
+      });
+    } else if (checkField && !checkValues) {
+      context.addIssue({
+        code: "custom",
+        path: ["checkValues"],
+        message: "Enter the value, or clear the response field",
+      });
+    }
+  });
+const SCHEMA = z.object({
+  name: required("Enter a name"),
+  time: required("Enter a time"),
+  days: z.number().min(1, "Choose at least one day"),
+  requests: z.array(REQUEST_SCHEMA),
+  autoSend: z.boolean(),
+  sendLate: z.boolean(),
+});
 
 const EMPTY_REQUEST: ApiRequest = {
   method: "POST",
@@ -27,6 +69,25 @@ const EMPTY_REQUEST: ApiRequest = {
   checkField: "",
   checkValues: "",
 };
+
+const EMPTY: DailyDraft = {
+  name: "",
+  time: "09:00",
+  days: ALL_DAYS,
+  requests: [],
+  autoSend: true,
+  sendLate: false,
+};
+
+/** Only what the form edits. A saved task also has its state, such as the last run. */
+const draftOf = ({ name, time, days, requests, autoSend, sendLate }: DailyDraft): DailyDraft => ({
+  name,
+  time,
+  days,
+  requests,
+  autoSend,
+  sendLate,
+});
 
 interface Props {
   /** The task to edit, or null to add one. */
@@ -55,16 +116,27 @@ function SwitchRow({ label, description, checked, onChange }: SwitchRowProps) {
 }
 
 export default function DailyDialog({ task, onDone, onClose }: Props) {
-  const [name, setName] = useState(task?.name ?? "");
-  const [time, setTime] = useState(task?.time ?? "09:00");
-  const [days, setDays] = useState(task?.days ?? ALL_DAYS);
-  const [requests, setRequests] = useState(task?.requests ?? []);
-  const [autoSend, setAutoSend] = useState(task?.autoSend ?? true);
-  const [sendLate, setSendLate] = useState(task?.sendLate ?? false);
   const [credentials, setCredentials] = useState<CredentialSummary[]>([]);
   const [replies, setReplies] = useState<Reply[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Another load of the list while the dialog is open must not reset the form.
+  const [defaultValues] = useState(() => draftOf(task ?? EMPTY));
+  const form = useAppForm({
+    defaultValues,
+    validationLogic,
+    validators: { onDynamic: SCHEMA },
+    onSubmit: ({ value }) =>
+      run(async () => {
+        await saveDaily(task?.id ?? null, value);
+        onDone();
+      }),
+  });
+  const { time, requests, autoSend, sendLate } = useSelector(
+    form.store,
+    (state) => state.values,
+  );
+  const daysErrorId = useId();
 
   useEffect(() => {
     listCredentials().then(setCredentials, (reason) =>
@@ -83,14 +155,6 @@ export default function DailyDialog({ task, onDone, onClose }: Props) {
     setBusy(false);
   }
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    run(async () => {
-      await saveDaily(task?.id ?? null, { name, time, days, requests, autoSend, sendLate });
-      onDone();
-    });
-  }
-
   const handleTest = () =>
     run(async () => {
       setReplies([]);
@@ -104,53 +168,52 @@ export default function DailyDialog({ task, onDone, onClose }: Props) {
         if (!busy) onClose();
       }}
     >
-      <form onSubmit={handleSubmit} autoComplete="off">
+      <form noValidate onSubmit={submitWith(form)} autoComplete="off">
         <div className="space-y-5 px-6 pt-1 pb-6">
-          <Field label="Name">
-            <input
-              data-autofocus
-              required
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              className={inputClass}
-            />
-          </Field>
+          <form.AppField name="name">
+            {(field) => <field.Input label="Name" data-autofocus />}
+          </form.AppField>
 
-          <Field label="Time">
-            <input
-              type="time"
-              required
-              value={time}
-              onChange={(event) => setTime(event.target.value)}
-              className={`${inputClass} max-w-36`}
-            />
-          </Field>
+          <form.AppField name="time">
+            {(field) => <field.Input label="Time" type="time" className="max-w-36" />}
+          </form.AppField>
 
-          <div role="group" aria-label="Days">
-            <span className="mb-1.5 block text-sm font-medium">Days</span>
-            <div className="flex gap-1.5">
-              {DAYS.map((day, index) => {
-                const bit = 1 << index;
-                return (
-                  <button
-                    key={day}
-                    type="button"
-                    aria-label={day}
-                    aria-pressed={!!(days & bit)}
-                    title={day}
-                    onClick={() => setDays(days ^ bit)}
-                    className={`h-9 flex-1 rounded-lg border text-sm font-medium ${
-                      days & bit
-                        ? "border-ink bg-ink text-surface"
-                        : "border-line text-muted hover:bg-hover hover:text-ink"
-                    }`}
-                  >
-                    {day.slice(0, 2)}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <form.Field name="days">
+            {({ state, handleChange }) => (
+              <div
+                role="group"
+                aria-label="Days"
+                tabIndex={-1}
+                className="outline-none"
+                {...errorProps(daysErrorId, errorOf(state))}
+              >
+                <span className="mb-1.5 block text-sm font-medium">Days</span>
+                <div className="flex gap-1.5">
+                  {DAYS.map((day, index) => {
+                    const bit = 1 << index;
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        aria-label={day}
+                        aria-pressed={!!(state.value & bit)}
+                        title={day}
+                        onClick={() => handleChange(state.value ^ bit)}
+                        className={`h-9 flex-1 rounded-lg border text-sm font-medium ${
+                          state.value & bit
+                            ? "border-ink bg-ink text-surface"
+                            : "border-line text-muted hover:bg-hover hover:text-ink"
+                        }`}
+                      >
+                        {day.slice(0, 2)}
+                      </button>
+                    );
+                  })}
+                </div>
+                <FieldError id={daysErrorId} message={errorOf(state)} />
+              </div>
+            )}
+          </form.Field>
 
           <section aria-label="API requests">
             <h3 className="text-sm font-medium">API requests (optional)</h3>
@@ -168,7 +231,7 @@ export default function DailyDialog({ task, onDone, onClose }: Props) {
                       : "You're only reminded. Send them yourself from the list."
                   }
                   checked={autoSend}
-                  onChange={setAutoSend}
+                  onChange={(checked) => form.setFieldValue("autoSend", checked)}
                 />
                 {autoSend && (
                   <SwitchRow
@@ -179,25 +242,22 @@ export default function DailyDialog({ task, onDone, onClose }: Props) {
                         : "If Omnify opens more than 5 minutes late, they're skipped that day."
                     }
                     checked={sendLate}
-                    onChange={setSendLate}
+                    onChange={(checked) => form.setFieldValue("sendLate", checked)}
                   />
                 )}
               </div>
             )}
             <div className="mt-3 space-y-3">
-              {requests.map((request, index) => (
+              {requests.map((_, index) => (
                 <RequestFields
                   key={index}
-                  number={index + 1}
-                  request={request}
+                  form={form}
+                  index={index}
                   credentials={credentials}
                   earlier={requests.slice(0, index).map((_, i) => replies[i]?.fields ?? [])}
                   reply={replies[index]}
-                  onChange={(changed) =>
-                    setRequests(requests.map((item, i) => (i === index ? changed : item)))
-                  }
                   onRemove={() => {
-                    setRequests(removeRequest(requests, index));
+                    form.setFieldValue("requests", removeRequest(requests, index));
                     setReplies([]);
                   }}
                 />
@@ -207,7 +267,7 @@ export default function DailyDialog({ task, onDone, onClose }: Props) {
               <button
                 type="button"
                 className={`flex items-center gap-2 ${buttonClass}`}
-                onClick={() => setRequests([...requests, EMPTY_REQUEST])}
+                onClick={() => form.pushFieldValue("requests", EMPTY_REQUEST)}
               >
                 <Plus size={16} aria-hidden="true" />
                 Add request
