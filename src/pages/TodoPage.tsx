@@ -15,6 +15,7 @@ import {
   type Status,
   type Todo,
 } from "../lib/todos";
+import { showError } from "../lib/toast";
 
 const LABEL: Record<Status, string> = { todo: "To do", doing: "In progress", done: "Done" };
 
@@ -72,7 +73,14 @@ export default function TodoPage() {
   }, []);
 
   const load = useCallback(
-    () => loadBoard().then(show, (reason) => setError(`Couldn't load your tasks: ${reason}`)),
+    () =>
+      loadBoard().then(
+        (saved) => {
+          show(saved);
+          setError(null);
+        },
+        (reason) => setError(`Couldn't load your tasks: ${reason}`),
+      ),
     [show],
   );
 
@@ -89,12 +97,11 @@ export default function TodoPage() {
   /** Shows a change right away, then saves it. Goes back to what is saved if that fails. */
   async function update(next: Board, save: () => Promise<void>) {
     show(next);
-    setError(null);
     try {
       await save();
     } catch (reason) {
+      showError(`Couldn't save the change: ${reason}`);
       await load();
-      setError(`Couldn't save the change: ${reason}`);
     }
   }
 

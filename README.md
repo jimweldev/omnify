@@ -6,7 +6,7 @@ A productivity desktop app built with Tauri 2, React, TypeScript, Tailwind CSS a
 
 - **Pomodoro** fixed to the clock: work from :00 and :30 for 25 minutes, then a 5 minute break. The tray icon is red for work and green for a break, and a chime plays when each one starts.
 - **Todo** board with To do, In progress and Done columns, and drag and drop.
-- **Daily tasks** that remind you at a set time and can send a chain of API requests, using vault credentials and values from earlier responses.
+- **Daily tasks** that remind you at a set time and can send a chain of API requests, using vault credentials and values from earlier responses. Missed requests can be sent later the same day.
 - **Notes** with a rich text editor that saves as you type. Notes are not encrypted.
 - **Vault** for logins, API keys, client IDs and other secrets, encrypted with XChaCha20-Poly1305. There is no master password: the key is kept in Windows Credential Manager, so anyone using your signed-in Windows account can open the vault, and a backup can't be decrypted on another PC.
 - **Tray:** closing the window keeps Omnify running in the tray. Use Quit in the tray menu to exit.

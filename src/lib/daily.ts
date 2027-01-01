@@ -26,6 +26,8 @@ export interface DailyDraft {
   requests: ApiRequest[];
   /** Whether the alarm sends the requests. If not, the user does. */
   autoSend: boolean;
+  /** Whether requests that missed their time are still sent later the same day. */
+  sendLate: boolean;
 }
 
 export interface DailyTask extends DailyDraft {

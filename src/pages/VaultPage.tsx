@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Copy, KeyRound, Pencil, Plus, Trash2, UserRound } from "lucide-react";
+import { toast } from "sonner";
 import { iconButtonClass, primaryButtonClass } from "../components/buttons";
 import CredentialDialog from "../components/CredentialDialog";
 import { KIND_ICON } from "../components/kindIcon";
 import SearchInput from "../components/SearchInput";
+import { showError } from "../lib/toast";
 import {
   copyCredential,
   deleteCredential,
@@ -34,35 +36,36 @@ function KindIcon({ kind }: { kind: CredentialKind }) {
   return <Icon size={18} className="shrink-0 text-muted" aria-hidden="true" />;
 }
 
+/** Runs an action and shows a toast if it fails. */
+async function attempt(action: () => Promise<void>) {
+  try {
+    await action();
+  } catch (reason) {
+    showError(String(reason));
+  }
+}
+
 export default function VaultPage() {
   const [items, setItems] = useState<CredentialSummary[] | null>(null);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [search, setSearch] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  /** Runs an action and shows its message or error above the list. */
-  const attempt = useCallback(async (action: () => Promise<string | void>) => {
-    setMessage(null);
-    setError(null);
-    try {
-      setMessage((await action()) || null);
-    } catch (reason) {
-      setError(String(reason));
-    }
-  }, []);
-
-  const load = useCallback(async () => setItems(await listCredentials()), []);
-
-  useEffect(() => {
-    attempt(load);
-  }, [attempt, load]);
+  const load = useCallback(
+    () =>
+      listCredentials().then(
+        (credentials) => {
+          setItems(credentials);
+          setError(null);
+        },
+        (reason) => setError(`Couldn't load the vault: ${reason}`),
+      ),
+    [],
+  );
 
   useEffect(() => {
-    if (!message) return;
-    const timer = setTimeout(() => setMessage(null), 5000);
-    return () => clearTimeout(timer);
-  }, [message]);
+    load();
+  }, [load]);
 
   const add = () => setDialog({ editing: null });
   const edit = (id: string) =>
@@ -73,13 +76,15 @@ export default function VaultPage() {
   const remove = (id: string) =>
     attempt(async () => {
       if (!(await deleteCredential(id))) return;
+      toast.success("Credential deleted");
       await load();
-      return "Credential deleted";
     });
   const copy = (id: string, field: "username" | "secret", label: string) =>
     attempt(async () => {
       await copyCredential(id, field);
-      return `${label} copied. It clears from the clipboard in 30 seconds.`;
+      toast.success(`${label} copied`, {
+        description: "It clears from the clipboard in 30 seconds.",
+      });
     });
 
   const shown = items?.filter((item) => matches(item, search.trim().toLowerCase()));
@@ -100,11 +105,8 @@ export default function VaultPage() {
         )}
       </div>
 
-      <p role="status" className="mt-2 min-h-5 text-sm text-muted">
-        {message}
-      </p>
       {error && (
-        <p role="alert" className="text-sm text-work-text select-text">
+        <p role="alert" className="mt-3 text-sm text-work-text select-text">
           {error}
         </p>
       )}
@@ -125,7 +127,7 @@ export default function VaultPage() {
 
       {!!items?.length && (
         <>
-          <div className="mt-3">
+          <div className="mt-5">
             <SearchInput label="Search the vault" value={search} onChange={setSearch} />
           </div>
 
@@ -209,10 +211,8 @@ export default function VaultPage() {
           onDone={(done) => {
             setDialog(null);
             if (!done) return;
-            attempt(async () => {
-              await load();
-              return done;
-            });
+            toast.success(done);
+            load();
           }}
         />
       )}

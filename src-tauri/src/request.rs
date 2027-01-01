@@ -74,6 +74,8 @@ pub struct Reply {
     fields: Vec<String>,
 }
 
+const NOT_CONNECTED: &str = "couldn't connect to the server";
+
 impl Reply {
     pub fn failed(message: String) -> Self {
         Self {
@@ -83,6 +85,11 @@ impl Reply {
             fields: Vec::new(),
         }
     }
+}
+
+/// Whether no request reached its server, so sending them again can't repeat anything.
+pub fn nothing_sent(replies: &[Reply]) -> bool {
+    matches!(replies, [reply] if !reply.ok && reply.message == NOT_CONNECTED)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -290,7 +297,7 @@ impl Request {
             if error.is_timeout() {
                 "no answer within 30 seconds".to_string()
             } else if error.is_connect() {
-                "couldn't connect to the server".to_string()
+                NOT_CONNECTED.to_string()
             } else {
                 error.without_url().to_string()
             }

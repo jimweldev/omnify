@@ -14,7 +14,7 @@ export default function Switch({ label, checked, disabled, onChange }: Props) {
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`h-6 w-11 rounded-full p-0.5 transition-colors disabled:opacity-50 ${
+      className={`h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors disabled:opacity-50 ${
         checked ? "bg-ink" : "bg-line-strong"
       }`}
     >

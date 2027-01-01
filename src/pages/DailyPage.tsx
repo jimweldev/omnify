@@ -15,6 +15,7 @@ import {
   type DailyTask,
   type Reply,
 } from "../lib/daily";
+import { showError } from "../lib/toast";
 
 function describeTask({ days, requests, autoSend }: DailyTask) {
   if (!requests.length) return describeDays(days);
@@ -42,8 +43,12 @@ export default function DailyPage() {
 
   const load = useCallback(
     () =>
-      listDaily().then(setTasks, (reason) =>
-        setError(`Couldn't load your daily tasks: ${reason}`),
+      listDaily().then(
+        (daily) => {
+          setTasks(daily);
+          setError(null);
+        },
+        (reason) => setError(`Couldn't load your daily tasks: ${reason}`),
       ),
     [],
   );
@@ -57,11 +62,10 @@ export default function DailyPage() {
   }, [load]);
 
   async function attempt(action: () => Promise<void>) {
-    setError(null);
     try {
       await action();
     } catch (reason) {
-      setError(String(reason));
+      showError(String(reason));
     }
     await load();
   }

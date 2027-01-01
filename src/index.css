@@ -165,6 +165,19 @@
   }
 }
 
+/* Red marks a failed action, and its message can be copied. */
+[data-sonner-toast][data-type="error"] [data-icon] {
+  color: var(--work-text);
+}
+
+[data-sonner-toast] [data-content] {
+  user-select: text;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-description] {
+  color: var(--muted);
+}
+
 /* dnd kit hides the gap a dragged card leaves. Show it as the place where the card will land. */
 [data-dnd-placeholder] {
   visibility: visible !important;

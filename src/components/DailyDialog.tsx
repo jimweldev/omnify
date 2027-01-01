@@ -4,6 +4,7 @@ import {
   ALL_DAYS,
   DAYS,
   deleteDaily,
+  formatTime,
   saveDaily,
   testRequests,
   type ApiRequest,
@@ -34,12 +35,32 @@ interface Props {
   onClose: () => void;
 }
 
+interface SwitchRowProps {
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+function SwitchRow({ label, description, checked, onChange }: SwitchRowProps) {
+  return (
+    <div className="flex items-center justify-between gap-6 py-3">
+      <div>
+        <p className="text-sm font-medium">{label}</p>
+        <p className="text-sm text-muted">{description}</p>
+      </div>
+      <Switch label={label} checked={checked} onChange={onChange} />
+    </div>
+  );
+}
+
 export default function DailyDialog({ task, onDone, onClose }: Props) {
   const [name, setName] = useState(task?.name ?? "");
   const [time, setTime] = useState(task?.time ?? "09:00");
   const [days, setDays] = useState(task?.days ?? ALL_DAYS);
   const [requests, setRequests] = useState(task?.requests ?? []);
   const [autoSend, setAutoSend] = useState(task?.autoSend ?? true);
+  const [sendLate, setSendLate] = useState(task?.sendLate ?? false);
   const [credentials, setCredentials] = useState<CredentialSummary[]>([]);
   const [replies, setReplies] = useState<Reply[]>([]);
   const [busy, setBusy] = useState(false);
@@ -65,7 +86,7 @@ export default function DailyDialog({ task, onDone, onClose }: Props) {
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     run(async () => {
-      await saveDaily(task?.id ?? null, { name, time, days, requests, autoSend });
+      await saveDaily(task?.id ?? null, { name, time, days, requests, autoSend, sendLate });
       onDone();
     });
   }
@@ -138,16 +159,29 @@ export default function DailyDialog({ task, onDone, onClose }: Props) {
               the rest are skipped. If all of them work, the task is marked as done for the day.
             </p>
             {requests.length > 0 && (
-              <div className="mt-3 flex items-center justify-between gap-6 rounded-xl border border-line px-4 py-3">
-                <div>
-                  <p className="text-sm font-medium">Send automatically</p>
-                  <p className="text-sm text-muted">
-                    {autoSend
+              <div className="mt-3 divide-y divide-line rounded-xl border border-line px-4">
+                <SwitchRow
+                  label="Send automatically"
+                  description={
+                    autoSend
                       ? "Sent at the same time as the reminder."
-                      : "You're only reminded. Send them yourself from the list."}
-                  </p>
-                </div>
-                <Switch label="Send automatically" checked={autoSend} onChange={setAutoSend} />
+                      : "You're only reminded. Send them yourself from the list."
+                  }
+                  checked={autoSend}
+                  onChange={setAutoSend}
+                />
+                {autoSend && (
+                  <SwitchRow
+                    label="Send late if missed"
+                    description={
+                      sendLate
+                        ? `If Omnify isn't open at ${time ? formatTime(time) : "that time"}, they're sent when you open it later that day.`
+                        : "If Omnify opens more than 5 minutes late, they're skipped that day."
+                    }
+                    checked={sendLate}
+                    onChange={setSendLate}
+                  />
+                )}
               </div>
             )}
             <div className="mt-3 space-y-3">

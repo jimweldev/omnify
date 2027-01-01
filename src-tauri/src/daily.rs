@@ -19,8 +19,12 @@ use crate::{
 const CHANGED_EVENT: &str = "daily-changed";
 const TIME_FORMAT: &str = "%H:%M";
 /// Requests that are later than this, for example because the computer slept, are
-/// skipped. Running them hours late could do harm.
+/// skipped unless the task allows it. Running them hours late could do harm.
 const REQUEST_GRACE_SECONDS: i64 = 5 * 60;
+/// Late requests are often sent right after the computer starts or wakes up, when it may
+/// not be online yet.
+const CONNECT_RETRIES: u32 = 12;
+const CONNECT_RETRY_DELAY: Duration = Duration::from_secs(10);
 const ALL_DAYS: u8 = 0b111_1111;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -30,6 +34,9 @@ struct Action {
     /// Whether the alarm sends the requests. If not, the user sends them from the page.
     #[serde(default = "auto_send_default")]
     auto_send: bool,
+    /// Whether requests that missed their time are still sent later the same day.
+    #[serde(default)]
+    send_late: bool,
     /// The id of each vault credential by the name the requests use, so a credential can
     /// be renamed without breaking the task.
     vault: BTreeMap<String, String>,
@@ -65,6 +72,7 @@ pub struct Draft {
     days: u8,
     requests: Vec<Request>,
     auto_send: bool,
+    send_late: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -162,7 +170,7 @@ impl DailyTask {
             Due::Run
         } else if date != now.date_naive() {
             Due::Missed
-        } else if !self.sends_automatically() {
+        } else if !self.sends_automatically() || self.action.send_late {
             Due::Run
         } else {
             Due::RemindOnly
@@ -248,7 +256,9 @@ pub async fn daily_run_now(
     if task.sends_automatically() || task.action.requests.is_empty() {
         remind(&app, &task);
     }
-    Ok(run(&app, &task, Local::now().date_naive()).await)
+    let replies = send(&app, &task).await;
+    finish(&app, &task, Local::now().date_naive(), &replies).await;
+    Ok(replies)
 }
 
 /// Sends requests that aren't saved yet, to see what they return.
@@ -329,7 +339,21 @@ async fn check(app: &AppHandle, now: DateTime<Local>) -> Result<(), String> {
         }
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
-            let replies = run(&app, &task, alarm.date_naive()).await;
+            let day = alarm.date_naive();
+            let late = now.timestamp() - alarm.timestamp() >= REQUEST_GRACE_SECONDS;
+            let mut retries = if late { CONNECT_RETRIES } else { 0 };
+            let replies = loop {
+                let replies = send(&app, &task).await;
+                finish(&app, &task, day, &replies).await;
+                if retries == 0 || !request::nothing_sent(&replies) {
+                    break replies;
+                }
+                retries -= 1;
+                tokio::time::sleep(CONNECT_RETRY_DELAY).await;
+                if !still_wanted(&app, &task, day).await {
+                    return;
+                }
+            };
             if replies.iter().any(|reply| !reply.ok) {
                 notify(&app, &format!("{} failed", task.name), &summarize(&replies));
             }
@@ -350,14 +374,28 @@ async fn claim(pool: &SqlitePool, task: &DailyTask, now: i64) -> Result<bool, St
         .map_err(|error| error.to_string())
 }
 
-/// Sends the requests, if there are any, and saves how it went. If they all worked, the
-/// task is done for `day`, which is the alarm's own day even if midnight has passed.
-async fn run(app: &AppHandle, task: &DailyTask, day: NaiveDate) -> Vec<Reply> {
-    let requests = &task.action.requests;
-    let replies = match load_logins(app, &task.action.vault).await {
-        Ok(logins) => request::send_all(requests, &logins).await,
+/// Whether the task is unchanged and not done yet, after waiting for a connection.
+async fn still_wanted(app: &AppHandle, task: &DailyTask, day: NaiveDate) -> bool {
+    find(&app.state::<SettingsState>().pool, &task.id)
+        .await
+        .is_ok_and(|saved| {
+            saved.enabled
+                && saved.action == task.action
+                && saved.done_on.as_deref() != Some(day.to_string().as_str())
+        })
+}
+
+/// Sends the requests, if there are any.
+async fn send(app: &AppHandle, task: &DailyTask) -> Vec<Reply> {
+    match load_logins(app, &task.action.vault).await {
+        Ok(logins) => request::send_all(&task.action.requests, &logins).await,
         Err(message) => vec![Reply::failed(message)],
-    };
+    }
+}
+
+/// Saves how the requests went. If they all worked, the task is done for `day`, which is
+/// the alarm's own day even if midnight has passed.
+async fn finish(app: &AppHandle, task: &DailyTask, day: NaiveDate, replies: &[Reply]) {
     let worked = replies.iter().all(|reply| reply.ok);
     if worked
         && !replies.is_empty()
@@ -372,10 +410,9 @@ async fn run(app: &AppHandle, task: &DailyTask, day: NaiveDate) -> Vec<Reply> {
         } else {
             RunStatus::Failed
         },
-        message: summarize(&replies),
+        message: summarize(replies),
     };
     record(app, &task.id, &last_run).await;
-    replies
 }
 
 async fn mark_done(pool: &SqlitePool, id: &str, day: NaiveDate) -> Result<(), String> {
@@ -525,6 +562,7 @@ async fn save(
     let action = Action {
         requests: draft.requests,
         auto_send: draft.auto_send,
+        send_late: draft.send_late,
         vault,
     };
 
@@ -568,6 +606,7 @@ mod tests {
         Action {
             requests: Vec::new(),
             auto_send: true,
+            send_late: false,
             vault: BTreeMap::new(),
         }
     }
@@ -576,6 +615,7 @@ mod tests {
         Action {
             requests: requests(),
             auto_send: true,
+            send_late: false,
             vault: BTreeMap::from([("A".into(), "id-a".into())]),
         }
     }
@@ -637,6 +677,15 @@ mod tests {
         assert_eq!(manual.due(&at("01T23:59:00")), Due::Run);
         let old: Action = serde_json::from_str(r#"{"requests":[],"vault":{}}"#).unwrap();
         assert!(old.auto_send, "saved before the setting existed");
+        assert!(!old.send_late, "saved before the setting existed");
+
+        let mut send_late = task(request(), ALL_DAYS, "01T08:00:00");
+        send_late.action.send_late = true;
+        assert_eq!(send_late.due(&at("01T10:00:00")), Due::Run);
+        assert_eq!(send_late.due(&at("01T23:59:00")), Due::Run);
+        assert_eq!(send_late.due(&at("02T07:00:00")), Due::Missed);
+        send_late.done_on = Some("2026-06-01".into());
+        assert_eq!(send_late.due(&at("01T10:00:00")), Due::No);
 
         let mut reminder = task(reminder(), ALL_DAYS, "01T08:00:00");
         assert_eq!(reminder.due(&at("01T23:59:00")), Due::Run);
@@ -671,6 +720,7 @@ mod tests {
                 days,
                 requests: requests(),
                 auto_send: true,
+                send_late: false,
             };
             let vault = || request().vault;
 

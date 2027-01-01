@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { APP_BODY_ID } from "./components/Dialog";
 import Sidebar, { type Page } from "./components/Sidebar";
 import TitleBar from "./components/TitleBar";
+import Toaster from "./components/Toaster";
 import { getSettings, type Settings } from "./lib/settings";
 import { useUpdater } from "./lib/useUpdater";
 import DailyPage from "./pages/DailyPage";
@@ -61,6 +62,7 @@ export default function App() {
           Omnify couldn't load your settings: {error}
         </p>
       )}
+      {settings && <Toaster theme={settings.theme} />}
     </div>
   );
 }
