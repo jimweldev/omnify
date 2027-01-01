@@ -6,6 +6,8 @@ export const APP_BODY_ID = "app-body";
 
 interface Props {
   title: string;
+  /** Keeps the top edge in place when the content changes height, instead of centering. */
+  atTop?: boolean;
   /** Called when Escape is pressed or the area outside is clicked. */
   onClose: () => void;
   children: ReactNode;
@@ -16,7 +18,7 @@ interface Props {
  * the window could no longer be moved or closed. The element marked `data-autofocus`
  * gets the focus. A dialog taller than the window scrolls with the area around it.
  */
-export default function Dialog({ title, onClose, children }: Props) {
+export default function Dialog({ title, atTop = false, onClose, children }: Props) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
   // Selecting text and letting go outside the dialog must not close it.
@@ -44,7 +46,9 @@ export default function Dialog({ title, onClose, children }: Props) {
   return createPortal(
     <div className="fixed inset-x-0 top-10 bottom-0 overflow-y-auto overscroll-contain bg-black/50 text-ink">
       <div
-        className="grid min-h-full place-items-center p-6"
+        className={`grid min-h-full justify-items-center px-6 pb-6 ${
+          atTop ? "items-start pt-[10vh]" : "items-center pt-6"
+        }`}
         onMouseDown={(event) => {
           pressedOutside.current = event.target === event.currentTarget;
         }}

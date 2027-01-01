@@ -1,6 +1,6 @@
 [package]
 name = "omnify"
-version = "0.10.1"
+version = "0.10.2"
 description = "Productivity desktop app"
 authors = ["jimweldev"]
 license = "MIT"

@@ -39,7 +39,7 @@ export default function SearchDialog({ onOpen, onClose }: Props) {
   }
 
   return (
-    <Dialog title="Search" onClose={onClose}>
+    <Dialog title="Search" atTop onClose={onClose}>
       <div className="px-6 pb-6">
         <input
           type="search"
@@ -75,7 +75,7 @@ export default function SearchDialog({ onOpen, onClose }: Props) {
           id={listId}
           role="listbox"
           aria-label="Results"
-          className="-mx-2 mt-3 max-h-80 overflow-y-auto empty:hidden"
+          className="-mx-2 mt-3 max-h-[min(20rem,50vh)] overflow-y-auto empty:hidden"
         >
           {results.map((result, index) => {
             const Icon = ITEM_ICON[result.kind];
