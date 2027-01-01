@@ -15,6 +15,15 @@ export type Page = "pomodoro" | "todo" | "daily" | "notes" | "vault" | "settings
 interface Props {
   page: Page;
   onNavigate: (page: Page) => void;
+  updateAvailable: boolean;
+}
+
+function UpdateBadge() {
+  return (
+    <span className="ml-auto rounded-full bg-ink px-2 py-0.5 text-xs font-medium text-frame">
+      Update<span className="sr-only"> available</span>
+    </span>
+  );
 }
 
 /** Time left, shown next to Pomodoro so it is visible from every page. */
@@ -32,7 +41,7 @@ function TimeLeft() {
   );
 }
 
-export default function Sidebar({ page, onNavigate }: Props) {
+export default function Sidebar({ page, onNavigate, updateAvailable }: Props) {
   const item = (id: Page, label: string, Icon: LucideIcon, extra?: ReactNode) => (
     <button
       type="button"
@@ -57,7 +66,9 @@ export default function Sidebar({ page, onNavigate }: Props) {
       {item("daily", "Daily tasks", AlarmClock)}
       {item("notes", "Notes", NotebookPen)}
       {item("vault", "Vault", KeyRound)}
-      <div className="mt-auto">{item("settings", "Settings", Settings)}</div>
+      <div className="mt-auto">
+        {item("settings", "Settings", Settings, updateAvailable && <UpdateBadge />)}
+      </div>
     </nav>
   );
 }

@@ -35,7 +35,11 @@ export default function App() {
       <TitleBar />
       {settings ? (
         <div id={APP_BODY_ID} className="flex min-h-0 flex-1">
-          <Sidebar page={page} onNavigate={setPage} />
+          <Sidebar
+            page={page}
+            onNavigate={setPage}
+            updateAvailable={updater.state.status === "available"}
+          />
           <main
             className={`min-w-0 flex-1 rounded-tl-xl bg-surface ${
               page === "notes" || page === "todo" ? "overflow-hidden" : "overflow-y-auto p-8"

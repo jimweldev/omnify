@@ -6,7 +6,6 @@ import Segmented from "../components/Segmented";
 import ShortcutInput from "../components/ShortcutInput";
 import Switch from "../components/Switch";
 import VolumeSlider from "../components/VolumeSlider";
-import { getSetting, setSetting } from "../lib/db";
 import type { Phase } from "../lib/pomodoro";
 import {
   backupDatabase,
@@ -23,7 +22,6 @@ import {
 } from "../lib/settings";
 import type { Updater, UpdaterState } from "../lib/useUpdater";
 
-const LAST_CHECK_KEY = "updater.last_checked_at";
 const THEMES: { value: Theme; label: string; Icon: LucideIcon }[] = [
   { value: "light", label: "Light", Icon: Sun },
   { value: "dark", label: "Dark", Icon: Moon },
@@ -101,16 +99,14 @@ interface Props {
 export default function SettingsPage({ settings, onChange, updater }: Props) {
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [version, setVersion] = useState("");
-  const [lastChecked, setLastChecked] = useState<string | null>(null);
   const [backupPath, setBackupPath] = useState<string | null>(null);
   const [dataBusy, setDataBusy] = useState(false);
   const [chimePlaying, setChimePlaying] = useState(false);
-  const { state, checkForUpdate, install } = updater;
+  const { state, lastChecked, checkForUpdate, install } = updater;
   const updateBusy = state.status === "checking" || state.status === "installing";
 
   useEffect(() => {
     getVersion().then(setVersion, console.error);
-    getSetting(LAST_CHECK_KEY).then(setLastChecked, console.error);
   }, []);
 
   /** Runs an action and shows its error, if any, on the given row. */
@@ -148,14 +144,6 @@ export default function SettingsPage({ settings, onChange, updater }: Props) {
     await attempt("data", action);
     setDataBusy(false);
   }
-
-  const checkUpdates = () =>
-    attempt("updates", async () => {
-      if (!(await checkForUpdate())) return;
-      const now = new Date().toISOString();
-      await setSetting(LAST_CHECK_KEY, now);
-      setLastChecked(now);
-    });
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -303,13 +291,12 @@ export default function SettingsPage({ settings, onChange, updater }: Props) {
               )}
             </>
           }
-          error={errors.updates}
         >
           <button
             type="button"
             className={buttonClass}
             disabled={updateBusy}
-            onClick={() => (state.status === "available" ? install(state.update) : checkUpdates())}
+            onClick={() => (state.status === "available" ? install(state.update) : checkForUpdate())}
           >
             {state.status === "available" ? "Install and restart" : "Check for updates"}
           </button>
