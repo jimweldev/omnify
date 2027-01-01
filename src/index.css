@@ -95,6 +95,50 @@
 .dark [data-gender="female"] { --gender: #f9a8d4; --gender-soft: #55283f; }
 .dark [data-gender="other"] { --gender: #c4b5fd; --gender-soft: #3b2f5c; }
 
+/* Chess has its own dark room in both themes, and a green button to start playing. */
+.chess-room {
+  --room: #302f2b;
+  --surface: #252421;
+  --chrome: #2b2a27;
+  --hover: #45433f;
+  --button: #3a3936;
+  --line: #3c3a36;
+  --line-strong: #7b7770;
+  --ink: #f3f2f0;
+  --muted: #aba8a2;
+  --play: #5f9339;
+  --play-soft: #8cc262;
+  --work: #c9302b;
+  --work-text: #ff938b;
+  color: var(--ink);
+  color-scheme: dark;
+}
+
+/* What a bot says appears next to it. */
+@media (prefers-reduced-motion: no-preference) {
+  .chess-speech { animation: chess-speech 160ms ease-out; }
+}
+@keyframes chess-speech {
+  from { opacity: 0; transform: translateX(-6px) scale(0.96); }
+}
+
+/* The colors of the chess board, and of what is marked on it. */
+.chess-board {
+  --square-light: #eceed8;
+  --square-dark: #6f935a;
+  --moved: rgb(250 214 60 / 0.5);
+  --target: rgb(20 24 20 / 0.2);
+  --marked: rgb(235 97 40 / 0.72);
+  --arrow: #f59e0b;
+  --advice: #2b7fd4;
+  --premove: rgb(222 52 52 / 0.62);
+}
+.chess-board[data-board="wood"] { --square-light: #ecd9b9; --square-dark: #ab7a53; }
+.chess-board[data-board="slate"] { --square-light: #dfe5ea; --square-dark: #72889c; }
+.chess-board[data-board="blue"] { --square-light: #e8eef5; --square-dark: #4f7fb3; }
+.chess-board[data-board="purple"] { --square-light: #eee8f4; --square-dark: #8a6db3; }
+.chess-board[data-board="coral"] { --square-light: #f7e6dc; --square-dark: #c8705a; }
+
 /* Background colors for table cells in notes, and the buttons that choose them. */
 [data-cell-color="gray"] { --cell: #e5e7eb; }
 [data-cell-color="yellow"] { --cell: #fef3c7; }

@@ -1,12 +1,13 @@
 import { useState } from "react";
 
 interface Props {
+  label?: string;
   value: number;
   /** Called when the user lets go, not on every step. */
   onCommit: (value: number) => void;
 }
 
-export default function VolumeSlider({ value, onCommit }: Props) {
+export default function VolumeSlider({ label = "Chime volume", value, onCommit }: Props) {
   const [draft, setDraft] = useState(value);
   const commit = () => {
     if (draft !== value) onCommit(draft);
@@ -16,7 +17,7 @@ export default function VolumeSlider({ value, onCommit }: Props) {
     <>
       <input
         type="range"
-        aria-label="Chime volume"
+        aria-label={label}
         min={0}
         max={100}
         step={5}

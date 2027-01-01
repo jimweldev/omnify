@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import {
   AlarmClock,
+  Box,
+  ChessKnight,
   CircleAlert,
   KeyRound,
   NotebookPen,
@@ -21,6 +23,8 @@ export type Page =
   | "actions"
   | "notes"
   | "family"
+  | "chess"
+  | "cube"
   | "vault"
   | "trash"
   | "settings";
@@ -98,6 +102,8 @@ export default function Sidebar({
       {item("actions", "Action items", CircleAlert, !!actionItems && <Badge>{actionItems}</Badge>)}
       {item("notes", "Notes", NotebookPen)}
       {item("family", "Family", Users)}
+      {item("chess", "Chess", ChessKnight)}
+      {item("cube", "Rubik's Cube", Box)}
       {item("vault", "Vault", KeyRound)}
       <div className="mt-auto space-y-1">
         {item("trash", "Trash", Trash2)}

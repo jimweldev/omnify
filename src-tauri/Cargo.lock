@@ -2981,7 +2981,7 @@ dependencies = [
 
 [[package]]
 name = "omnify"
-version = "0.11.2"
+version = "0.12.0"
 dependencies = [
  "arboard",
  "argon2",
@@ -2995,6 +2995,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "sha2",
  "sqlx",
  "tauri",
  "tauri-build",
@@ -3009,6 +3010,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tokio",
  "zeroize",
+ "zip",
 ]
 
 [[package]]
@@ -6486,6 +6488,7 @@ checksum = "2818a6b0a5ec71ca380f55ac6af397b26bfdb8e3764115e2e628245e096a6611"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
+ "flate2",
  "getrandom 0.4.4",
  "indexmap 2.15.0",
  "libc",

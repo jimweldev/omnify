@@ -10,6 +10,8 @@ import { getSettings, type Settings } from "./lib/settings";
 import { clearOldTrash, type TrashRef } from "./lib/trash";
 import { useUpdater } from "./lib/useUpdater";
 import ActionItemsPage from "./pages/ActionItemsPage";
+import ChessPage from "./pages/ChessPage";
+import CubePage from "./pages/CubePage";
 import DailyPage from "./pages/DailyPage";
 import FamilyPage from "./pages/FamilyPage";
 import NotesPage from "./pages/NotesPage";
@@ -20,7 +22,7 @@ import TrashPage from "./pages/TrashPage";
 import VaultPage from "./pages/VaultPage";
 
 /** These fill the window and scroll their own parts. */
-const FULL_PAGES: Page[] = ["notes", "todo", "family"];
+const FULL_PAGES: Page[] = ["notes", "todo", "family", "chess", "cube"];
 const PAGE_OF = { note: "notes", todo: "todo", daily: "daily", person: "family" } as const;
 
 export default function App() {
@@ -87,6 +89,8 @@ export default function App() {
             {page === "actions" && <ActionItemsPage {...actionItems} />}
             {page === "notes" && <NotesPage found={found} />}
             {page === "family" && <FamilyPage found={found} />}
+            {page === "chess" && <ChessPage />}
+            {page === "cube" && <CubePage />}
             {page === "vault" && <VaultPage />}
             {page === "trash" && <TrashPage />}
             {page === "settings" && (

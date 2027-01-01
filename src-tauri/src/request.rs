@@ -8,7 +8,7 @@ use std::{collections::BTreeMap, net::IpAddr, time::Duration};
 
 use base64::{Engine, prelude::BASE64_STANDARD};
 use reqwest::{
-    Client, Url,
+    Client, ClientBuilder, Url,
     header::{CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue},
     redirect::Policy,
 };
@@ -397,11 +397,24 @@ impl Request {
     }
 }
 
-fn client() -> Result<Client, String> {
+fn client_builder() -> ClientBuilder {
     // The same TLS library as the updater. Fails if it is already installed, which is fine.
     #[expect(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     Client::builder()
+}
+
+/// For a large public file. It can redirect, because nothing secret is sent.
+pub fn download_client(timeout: Duration) -> Result<Client, String> {
+    client_builder()
+        .timeout(timeout)
+        .user_agent("Omnify")
+        .build()
+        .map_err(|error| error.to_string())
+}
+
+fn client() -> Result<Client, String> {
+    client_builder()
         .timeout(TIMEOUT)
         // A redirect could carry a credential to another server.
         .redirect(Policy::none())

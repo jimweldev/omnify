@@ -18,11 +18,19 @@ interface MenuProps {
   onClose: () => void;
   /** How many items are next to each other, for the arrow keys. */
   columns?: number;
+  className?: string;
   children: ReactNode;
 }
 
 /** A menu next to what opened it. Closes when something else is clicked or scrolled. */
-export default function Menu({ label, anchor, onClose, columns = 1, children }: MenuProps) {
+export default function Menu({
+  label,
+  anchor,
+  onClose,
+  columns = 1,
+  className = "",
+  children,
+}: MenuProps) {
   const menu = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
 
@@ -79,7 +87,7 @@ export default function Menu({ label, anchor, onClose, columns = 1, children }: 
       role="menu"
       aria-label={label}
       onKeyDown={handleKeyDown}
-      className="fixed top-0 left-0 z-40 min-w-48 rounded-lg border border-line bg-surface p-1 text-ink shadow-lg"
+      className={`fixed top-0 left-0 z-40 min-w-48 rounded-lg border border-line bg-surface p-1 text-ink shadow-lg ${className}`}
     >
       {children}
     </div>,

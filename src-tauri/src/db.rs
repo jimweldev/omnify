@@ -66,6 +66,24 @@ pub fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0009_create_family.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 10,
+            description: "create_chess_games",
+            sql: include_str!("../migrations/0010_create_chess_games.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 11,
+            description: "add_chess_clocks",
+            sql: include_str!("../migrations/0011_add_chess_clocks.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 12,
+            description: "add_chess_bots",
+            sql: include_str!("../migrations/0012_add_chess_bots.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 

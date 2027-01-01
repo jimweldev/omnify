@@ -2,6 +2,7 @@ mod backup;
 mod chime;
 mod daily;
 mod db;
+mod engine;
 mod family;
 mod pomodoro;
 mod request;
@@ -91,6 +92,10 @@ pub fn run() {
             daily::daily_set_done,
             daily::daily_set_enabled,
             daily::daily_test,
+            engine::engine_install,
+            engine::engine_installed,
+            engine::engine_search,
+            engine::engine_stop,
             family::family_list,
             family::family_save,
             family::family_trash,
@@ -115,6 +120,7 @@ pub fn run() {
             window::set_show_on_next_start,
         ]))
         .on_window_event(window::hide_on_close)
+        .manage(engine::Engine::default())
         .setup(|app| {
             let app = app.handle();
             let database = app.path().app_config_dir()?.join(db::DB_FILE);
