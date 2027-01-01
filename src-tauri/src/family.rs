@@ -85,6 +85,8 @@ pub struct Person {
     notes: String,
     /// A data URL, or empty.
     photo: String,
+    /// The collapsed tree starts with the people who have this.
+    focus: bool,
     parents: Vec<ParentLink>,
     partners: Vec<PartnerLink>,
     history: Vec<Entry>,

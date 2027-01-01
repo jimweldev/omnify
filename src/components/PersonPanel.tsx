@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Pencil, Plus, Printer, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Printer, Star, Trash2, X } from "lucide-react";
 import {
   describeAge,
   ENTRY_LABEL,
@@ -139,6 +139,16 @@ export default function PersonPanel({
       className="flex w-80 shrink-0 flex-col border-l border-line select-text"
     >
       <div className="flex items-center justify-end gap-0.5 px-3 pt-3">
+        <button
+          type="button"
+          aria-label="Focus member"
+          aria-pressed={person.focus}
+          data-tooltip={person.focus ? "Remove from focus members" : "Add to focus members"}
+          className={iconButtonClass}
+          onClick={() => onSave([{ ...person, focus: !person.focus }])}
+        >
+          <Star size={17} className={person.focus ? "fill-current text-ink" : ""} />
+        </button>
         <button
           type="button"
           aria-label="Edit"

@@ -87,6 +87,14 @@
   }
 }
 
+/* The colors of avatars. Blue and pink, since red and green are taken. */
+[data-gender="male"] { --gender: #1d4ed8; --gender-soft: #dbeafe; }
+[data-gender="female"] { --gender: #b0257a; --gender-soft: #fce7f3; }
+[data-gender="other"] { --gender: #6d28d9; --gender-soft: #ede9fe; }
+.dark [data-gender="male"] { --gender: #93c5fd; --gender-soft: #1e3a5f; }
+.dark [data-gender="female"] { --gender: #f9a8d4; --gender-soft: #55283f; }
+.dark [data-gender="other"] { --gender: #c4b5fd; --gender-soft: #3b2f5c; }
+
 /* Background colors for table cells in notes, and the buttons that choose them. */
 [data-cell-color="gray"] { --cell: #e5e7eb; }
 [data-cell-color="yellow"] { --cell: #fef3c7; }

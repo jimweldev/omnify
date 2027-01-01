@@ -14,6 +14,7 @@ import {
   upcomingBirthdays,
   type Person,
 } from "./family";
+import { closeRelatives, collapse, focusFamily, reveal } from "./familyFocus";
 import { CARD_HEIGHT, CARD_WIDTH, layoutTree } from "./familyTree";
 
 const person = (id: string, changes: Partial<Person> = {}): Person => ({
@@ -234,4 +235,69 @@ test("lays out large, separate and impossible families", () => {
     });
   }
   checkTree(large);
+});
+
+/** Two grandparents with three children, a cousin, in-laws and someone unrelated. */
+const bigFamily = (...focus: string[]) =>
+  [
+    person("gran", { partners: partner("grandpa") }),
+    person("grandpa"),
+    child("dad", "gran", "grandpa"),
+    child("uncle", "gran", "grandpa"),
+    child("aunt", "gran", "grandpa"),
+    person("mom", { partners: partner("dad") }),
+    child("me", "dad", "mom"),
+    child("sister", "dad", "mom"),
+    child("cousin", "uncle", "wife"),
+    person("wife"),
+    child("wifemom"),
+    person("spouse", { partners: partner("me") }),
+    child("kid", "me", "ex"),
+    person("ex"),
+    person("stranger"),
+  ].map((someone) =>
+    someone.id === "wife"
+      ? { ...someone, parents: [{ id: "wifemom", kind: "birth" as const }] }
+      : { ...someone, focus: focus.includes(someone.id) },
+  );
+
+test("starts with the focus members and their close relatives", () => {
+  const people = bigFamily("me");
+  const close = closeRelatives(people);
+  const { visible, hidden, collapsible } = focusFamily(people, close, []);
+  expect([...visible].sort()).toEqual(["dad", "ex", "kid", "me", "mom", "sister", "spouse"]);
+  expect([...hidden]).toEqual([["dad", 4]]);
+  expect(collapsible.size).toBe(0);
+});
+
+test("connects focus members with the people between them", () => {
+  const people = bigFamily("kid", "cousin", "stranger");
+  const { visible } = focusFamily(people, closeRelatives(people), []);
+  for (const id of ["me", "dad", "mom", "gran", "grandpa", "uncle", "wife", "stranger"]) {
+    expect(visible).toContain(id);
+  }
+  expect(visible).not.toContain("aunt");
+  expect(visible).not.toContain("sister");
+});
+
+test("extends and collapses the tree", () => {
+  const people = bigFamily("me");
+  const close = closeRelatives(people);
+  const show = (extended: string[]) => focusFamily(people, close, extended);
+  expect(show(["dad"]).hidden).toEqual(new Map([["uncle", 2]]));
+  // Nobody is extended from someone who is hidden.
+  expect(show(["uncle"]).visible.size).toBe(show([]).visible.size);
+  expect(show(["dad", "uncle"]).visible).toContain("wife");
+  expect(show(["dad", "uncle"]).collapsible).toEqual(new Set(["dad", "uncle"]));
+  expect(collapse(people, close, ["dad", "uncle"], "dad")).toEqual([]);
+  expect(collapse(people, close, ["dad", "uncle"], "uncle")).toEqual(["dad"]);
+});
+
+test("extends just enough to reach someone", () => {
+  const people = bigFamily("me");
+  const close = closeRelatives(people);
+  expect(reveal(people, close, [], "sister")).toEqual([]);
+  expect(reveal(people, close, [], "wifemom")).toEqual(["dad", "uncle", "wife"]);
+  expect(reveal(people, close, [], "stranger")).toBeNull();
+  expect(focusFamily(people, close, [], "stranger").visible).toContain("stranger");
 });

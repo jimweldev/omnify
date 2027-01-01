@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import { Cake, List, Network, Plus, Users } from "lucide-react";
+import { Cake, List, Network, Plus, Star, UserRoundCog, Users } from "lucide-react";
 import Avatar from "../components/Avatar";
-import { primaryButtonClass } from "../components/buttons";
+import { buttonClass, iconButtonClass, primaryButtonClass } from "../components/buttons";
 import FamilyTree from "../components/FamilyTree";
+import FocusDialog from "../components/FocusDialog";
 import PersonDialog from "../components/PersonDialog";
 import PersonPanel from "../components/PersonPanel";
 import SearchInput from "../components/SearchInput";
 import Segmented from "../components/Segmented";
+import { useFocusedFamily, type Scope } from "../components/useFocusedFamily";
 import {
   describeAge,
+  GENDER_LABEL,
   listFamily,
   savePerson,
   upcomingBirthdays,
@@ -22,6 +25,10 @@ type View = "list" | "tree";
 const VIEWS: { value: View; label: string; Icon: typeof List }[] = [
   { value: "list", label: "List", Icon: List },
   { value: "tree", label: "Tree", Icon: Network },
+];
+const SCOPES: { value: Scope; label: string; Icon: typeof List }[] = [
+  { value: "focus", label: "Focus", Icon: Star },
+  { value: "everyone", label: "Everyone", Icon: Users },
 ];
 const VIEW_KEY = "family.view";
 const BIRTHDAY_DAYS = 30;
@@ -41,8 +48,14 @@ export default function FamilyPage({ found }: { found: TrashRef | null }) {
   const [selectedId, setSelectedId] = useState<string | undefined>(found?.id);
   // Adds someone unless `person` is set.
   const [dialog, setDialog] = useState<{ person: Person | null } | null>(null);
+  const [choosingFocus, setChoosingFocus] = useState(false);
   const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  // Looking through the list must not extend the tree.
+  const family = useFocusedFamily(people, view === "tree" ? selectedId : undefined, () =>
+    setSelectedId(undefined),
+  );
 
   const load = useCallback(
     () =>
@@ -134,6 +147,38 @@ export default function FamilyPage({ found }: { found: TrashRef | null }) {
             </>
           )}
         </div>
+        {view === "tree" && !!people?.length && (
+          <div className="flex items-center gap-2 px-6 pb-4">
+            {family.hasFocus ? (
+              <>
+                <Segmented
+                  label="Show"
+                  value={family.scope}
+                  options={SCOPES}
+                  onChange={family.setScope}
+                />
+                <button
+                  type="button"
+                  aria-label="Choose focus members"
+                  data-tooltip="Choose focus members"
+                  className={iconButtonClass}
+                  onClick={() => setChoosingFocus(true)}
+                >
+                  <UserRoundCog size={18} />
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className={`flex items-center gap-2 ${buttonClass}`}
+                onClick={() => setChoosingFocus(true)}
+              >
+                <Star size={16} aria-hidden="true" />
+                Focus members
+              </button>
+            )}
+          </div>
+        )}
         {error && (
           <p role="alert" className="px-6 pb-4 text-sm text-work-text select-text">
             {error}
@@ -160,7 +205,17 @@ export default function FamilyPage({ found }: { found: TrashRef | null }) {
 
         {!!people?.length &&
           (view === "tree" ? (
-            <FamilyTree people={people} selectedId={selected?.id} onSelect={setSelectedId} />
+            <FamilyTree
+              // Starts again with all of it in view.
+              key={family.focused ? "focus" : "everyone"}
+              people={people}
+              selectedId={selected?.id}
+              onSelect={setSelectedId}
+              focused={family.focused}
+              onExtend={family.extend}
+              onCollapse={family.collapse}
+              onCollapseAll={family.collapseAll}
+            />
           ) : (
             <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
               {!!birthdays.length && (
@@ -192,7 +247,14 @@ export default function FamilyPage({ found }: { found: TrashRef | null }) {
                         <Avatar person={person} size={40} />
                         <span className="min-w-0">
                           <span className="block truncate font-medium">{person.name}</span>
-                          <span className="block text-sm text-muted">{describeAge(person)}</span>
+                          <span className="block text-sm text-muted">
+                            {[
+                              person.gender !== "unset" && GENDER_LABEL[person.gender],
+                              describeAge(person),
+                            ]
+                              .filter(Boolean)
+                              .join(", ")}
+                          </span>
                         </span>
                       </button>
                     </li>
@@ -218,6 +280,9 @@ export default function FamilyPage({ found }: { found: TrashRef | null }) {
         />
       )}
 
+      {choosingFocus && people && (
+        <FocusDialog people={people} onSave={save} onClose={() => setChoosingFocus(false)} />
+      )}
       {dialog && (
         <PersonDialog
           person={dialog.person}

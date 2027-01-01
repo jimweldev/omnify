@@ -30,7 +30,7 @@ Updates inside Omnify are checked in another way: each one is signed with Omnify
 - **Daily tasks** that remind you at a set time and can send a chain of API requests, using vault credentials and values from earlier responses. Missed requests can be sent later the same day.
 - **Action items** for what needs fixing: automatic requests that failed or were missed, and vault cookies that have expired or will within 3 days.
 - **Notes** with a rich text editor that saves as you type, with images, tables and checklists, plus folders and pinned notes. Notes are not encrypted.
-- **Family** tree with everyone's details and medical history, encrypted like the vault. Shows upcoming birthdays and prints a medical summary.
+- **Family** tree with everyone's details and medical history, encrypted like the vault. Shows upcoming birthdays and prints a medical summary. Choose focus members to start with only their close relatives, and extend the tree from there.
 - **Search** through notes, todos, daily tasks and family at once with Ctrl+K.
 - **Trash** that keeps deleted notes, todos, daily tasks and family members for 30 days.
 - **Vault** for logins, API keys, client IDs, website cookies and other secrets, encrypted with XChaCha20-Poly1305. There is no master password: the key is kept in Windows Credential Manager, so anyone using your signed-in Windows account can open the vault, and a backup can't be decrypted on another PC. To move the vault and family, export them to a file protected by a password (Argon2id) and import it there.

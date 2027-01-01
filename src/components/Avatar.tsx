@@ -1,4 +1,12 @@
-import type { Person } from "../lib/family";
+import { Asterisk, Mars, Venus, type LucideIcon } from "lucide-react";
+import type { Gender, Person } from "../lib/family";
+
+const GENDER_ICON: Record<Exclude<Gender, "unset">, LucideIcon> = {
+  male: Mars,
+  female: Venus,
+  other: Asterisk,
+};
+const MAX_BADGE = 22;
 
 const initials = (name: string) => {
   const words = name.trim().split(/\s+/);
@@ -7,20 +15,45 @@ const initials = (name: string) => {
 };
 
 interface Props {
-  person: Pick<Person, "name" | "photo">;
+  person: Pick<Person, "name" | "photo" | "gender">;
   /** In pixels. */
   size: number;
 }
 
-/** A photo, or initials without one. The name is always next to it. */
-export default function Avatar({ person: { name, photo }, size }: Props) {
+/**
+ * A photo, or initials without one, with the color and symbol of the gender. The name is always
+ * next to it.
+ */
+export default function Avatar({ person: { name, photo, gender }, size }: Props) {
+  const Icon = gender === "unset" ? null : GENDER_ICON[gender];
+  const badge = Math.min(MAX_BADGE, Math.round(size * 0.44));
   return (
     <span
       aria-hidden="true"
-      className="grid shrink-0 place-items-center overflow-hidden rounded-full bg-hover font-medium text-muted"
-      style={{ width: size, height: size, fontSize: size * 0.36 }}
+      data-gender={gender}
+      className="relative shrink-0"
+      style={{ width: size, height: size }}
     >
-      {photo ? <img src={photo} alt="" draggable={false} className="size-full" /> : initials(name)}
+      <span
+        className={`grid size-full place-items-center overflow-hidden rounded-full bg-(--gender-soft,var(--hover)) font-medium text-(--gender,var(--muted)) ${
+          Icon ? "border-2 border-(--gender)" : ""
+        }`}
+        style={{ fontSize: size * 0.34 }}
+      >
+        {photo ? (
+          <img src={photo} alt="" draggable={false} className="size-full object-cover" />
+        ) : (
+          initials(name)
+        )}
+      </span>
+      {Icon && (
+        <span
+          className="absolute -right-1 -bottom-1 grid place-items-center rounded-full bg-(--gender) text-surface ring-2 ring-surface"
+          style={{ width: badge, height: badge }}
+        >
+          <Icon size={badge * 0.72} strokeWidth={3} />
+        </span>
+      )}
     </span>
   );
 }

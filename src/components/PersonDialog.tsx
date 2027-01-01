@@ -30,6 +30,7 @@ const SCHEMA = z
     allergies: z.string(),
     notes: z.string(),
     photo: z.string(),
+    focus: z.boolean(),
     parents: z.custom<Person["parents"]>(),
     partners: z.custom<Person["partners"]>(),
     history: z.custom<Person["history"]>(),
@@ -82,9 +83,9 @@ export default function PersonDialog({ person, onSave, onClose }: Props) {
       <form noValidate autoComplete="off" spellCheck={false} onSubmit={submitWith(form)}>
         <div className="space-y-5 px-6 pb-6">
           <form.Subscribe selector={({ values }) => values}>
-            {({ name, photo }) => (
+            {({ name, photo, gender }) => (
               <div className="flex items-center gap-3">
-                <Avatar person={{ name, photo }} size={64} />
+                <Avatar person={{ name, photo, gender }} size={64} />
                 <button
                   type="button"
                   className={buttonClass}

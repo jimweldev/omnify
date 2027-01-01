@@ -28,6 +28,8 @@ export interface Person {
   notes: string;
   /** A data URL, or empty. */
   photo: string;
+  /** The collapsed tree starts with the people who have this. */
+  focus: boolean;
   parents: { id: string; kind: ParentKind }[];
   /** Each couple is saved with only one of the two. */
   partners: { id: string; separated: boolean }[];
@@ -45,6 +47,7 @@ export const EMPTY_PERSON: Omit<Person, "id"> = {
   allergies: "",
   notes: "",
   photo: "",
+  focus: false,
   parents: [],
   partners: [],
   history: [],
