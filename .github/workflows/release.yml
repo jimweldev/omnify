@@ -19,6 +19,9 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: ./src-tauri -> target
+          # Filled by cache.yml. Saving it here would be wasted, as no other tag can use it.
+          shared-key: release
+          save-if: false
       - run: npm ci
       # Builds the installers, signs them and uploads them with latest.json.
       # It stays a draft until the last step, so apps never see a half-uploaded release.

@@ -1,0 +1,38 @@
+name: Build cache
+
+# A release can only use caches saved on main, never those of an earlier tag. This builds
+# the dependencies on main, so a release only has to compile Omnify itself.
+on:
+  push:
+    branches: [main]
+    paths:
+      - src-tauri/Cargo.toml
+      - src-tauri/Cargo.lock
+      - .github/workflows/cache.yml
+  # GitHub deletes caches that aren't used for 7 days.
+  schedule:
+    - cron: "0 3 */5 * *"
+  workflow_dispatch:
+
+concurrency: cache
+
+permissions:
+  contents: read
+
+jobs:
+  cache:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri -> target
+          shared-key: release
+      - run: npm ci
+      # The same build as a release, without the installer and its signature.
+      - run: npx tauri build --no-bundle
