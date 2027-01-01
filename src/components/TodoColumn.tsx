@@ -23,7 +23,7 @@ function TodoCard({ todo, index, status, onEdit }: CardProps) {
   return (
     <div
       ref={ref}
-      data-todo-id={todo.id}
+      data-item-id={todo.id}
       className={`group flex items-start gap-1 rounded-lg border bg-surface px-1.5 py-2 text-sm ${
         isDragging ? "rotate-2 border-ink shadow-xl" : "border-line shadow-xs"
       }`}

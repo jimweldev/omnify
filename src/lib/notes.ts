@@ -44,7 +44,7 @@ export const listNotes = () =>
         folder_id: string | null;
         pinned: number;
       }[]
-    >("SELECT id, title, text, updated_at, folder_id, pinned FROM notes ORDER BY updated_at DESC");
+    >("SELECT id, title, text, updated_at, folder_id, pinned FROM notes WHERE deleted_at IS NULL ORDER BY updated_at DESC");
     // SQLite's CURRENT_TIMESTAMP is UTC, as "YYYY-MM-DD HH:MM:SS".
     return rows.map(({ id, title, text, updated_at, folder_id, pinned }) => ({
       id,
@@ -61,7 +61,7 @@ export const getNote = (id: string) =>
     const db = await getDb();
     const [row] = await db.select<
       { title: string; content: string; folder_id: string | null; pinned: number }[]
-    >("SELECT title, content, folder_id, pinned FROM notes WHERE id = $1", [id]);
+    >("SELECT title, content, folder_id, pinned FROM notes WHERE id = $1 AND deleted_at IS NULL", [id]);
     if (!row) throw new Error("This note no longer exists");
     return {
       id,
@@ -95,12 +95,6 @@ export const placeNote = (id: string, { folderId, pinned }: Place) =>
       Number(pinned),
       id,
     ]);
-  });
-
-export const deleteNote = (id: string) =>
-  inOrder(async () => {
-    const db = await getDb();
-    await db.execute("DELETE FROM notes WHERE id = $1", [id]);
   });
 
 export const sortFolders = (folders: Folder[]) =>

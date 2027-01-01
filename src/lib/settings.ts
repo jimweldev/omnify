@@ -36,9 +36,5 @@ export const saveStartMaximized = (enabled: boolean) =>
 export const saveNotifications = (enabled: boolean) =>
   invoke<void>("set_notifications", { enabled });
 
-/** Resolves to the backup's path, or null if cancelled. */
-export const backupDatabase = () => invoke<string | null>("backup_database");
-/** Restarts the app on success, so it resolves only if cancelled. */
-export const restoreDatabase = () => invoke<void>("restore_database");
 export const setShowOnNextStart = (show: boolean) =>
   invoke<void>("set_show_on_next_start", { show });

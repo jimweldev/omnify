@@ -2,6 +2,7 @@ mod backup;
 mod chime;
 mod daily;
 mod db;
+mod family;
 mod pomodoro;
 mod request;
 mod settings;
@@ -77,14 +78,22 @@ pub fn run() {
         .invoke_handler(only_from_main(tauri::generate_handler![
             backup::backup_database,
             backup::restore_database,
+            backup::auto::auto_backup_status,
+            backup::auto::choose_backup_folder,
+            backup::auto::open_backup_folder,
+            backup::auto::set_auto_backup,
             daily::daily_delete,
             daily::daily_dismiss,
             daily::daily_list,
+            daily::daily_restore,
             daily::daily_run_now,
             daily::daily_save,
             daily::daily_set_done,
             daily::daily_set_enabled,
             daily::daily_test,
+            family::family_list,
+            family::family_save,
+            family::family_trash,
             settings::get_settings,
             settings::preview_chime,
             settings::set_autostart,
@@ -100,6 +109,9 @@ pub fn run() {
             vault::vault_get,
             vault::vault_list,
             vault::vault_save,
+            vault::transfer::vault_choose_import,
+            vault::transfer::vault_export,
+            vault::transfer::vault_import,
             window::set_show_on_next_start,
         ]))
         .on_window_event(window::hide_on_close)
@@ -111,6 +123,8 @@ pub fn run() {
             tray::create(app)?;
             pomodoro::start(app.clone());
             daily::start(app.clone());
+            backup::auto::start(app.clone());
+            family::start(app.clone());
             window::show_on_start(app);
             Ok(())
         })

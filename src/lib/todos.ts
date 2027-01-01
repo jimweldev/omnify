@@ -4,6 +4,12 @@ import { getDb, inOrder } from "./db";
 export const STATUSES = ["todo", "doing", "done"] as const;
 export type Status = (typeof STATUSES)[number];
 
+export const STATUS_LABEL: Record<Status, string> = {
+  todo: "To do",
+  doing: "In progress",
+  done: "Done",
+};
+
 export interface Todo {
   id: string;
   title: string;
@@ -15,7 +21,7 @@ export const loadBoard = () =>
   inOrder(async (): Promise<Board> => {
     const db = await getDb();
     const rows = await db.select<(Todo & { status: Status })[]>(
-      "SELECT id, title, status FROM todos ORDER BY position, created_at",
+      "SELECT id, title, status FROM todos WHERE deleted_at IS NULL ORDER BY position, created_at",
     );
     const board: Board = { todo: [], doing: [], done: [] };
     for (const { id, title, status } of rows) board[status].push({ id, title });
@@ -40,12 +46,6 @@ export const renameTodo = ({ id, title }: Todo) =>
       "UPDATE todos SET title = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
       [title, id],
     );
-  });
-
-export const deleteTodo = (id: string) =>
-  inOrder(async () => {
-    const db = await getDb();
-    await db.execute("DELETE FROM todos WHERE id = $1", [id]);
   });
 
 /** Saves every task's column and place. One statement, so it is all or nothing. */

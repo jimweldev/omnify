@@ -6,22 +6,21 @@ import TodoColumn from "../components/TodoColumn";
 import TodoDialog from "../components/TodoDialog";
 import {
   addTodo,
-  deleteTodo,
   loadBoard,
   renameTodo,
   saveOrder,
+  STATUS_LABEL,
   STATUSES,
   type Board,
-  type Status,
   type Todo,
 } from "../lib/todos";
-import { showError } from "../lib/toast";
-
-const LABEL: Record<Status, string> = { todo: "To do", doing: "In progress", done: "Done" };
+import { reveal } from "../lib/reveal";
+import { showError, showTrashed } from "../lib/toast";
+import { moveToTrash, onRestored, type TrashRef } from "../lib/trash";
 
 /** The vertical middle of a card on screen. */
 function middleOf(id: string) {
-  const rect = document.querySelector(`[data-todo-id="${id}"]`)?.getBoundingClientRect();
+  const rect = document.querySelector(`[data-item-id="${id}"]`)?.getBoundingClientRect();
   return rect ? rect.top + rect.height / 2 : Infinity;
 }
 
@@ -57,7 +56,8 @@ const mapColumns = (board: Board, change: (todos: Todo[]) => Todo[]): Board => (
   done: change(board.done),
 });
 
-export default function TodoPage() {
+/** `found` is the task to show after a search. */
+export default function TodoPage({ found }: { found: TrashRef | null }) {
   const [board, setBoard] = useState<Board | null>(null);
   // Adds a task unless `todo` is set.
   const [dialog, setDialog] = useState<{ todo: Todo | null } | null>(null);
@@ -86,7 +86,13 @@ export default function TodoPage() {
 
   useEffect(() => {
     load();
+    return onRestored(load);
   }, [load]);
+
+  const loaded = board !== null;
+  useEffect(() => {
+    if (loaded && found) reveal(found.id);
+  }, [loaded, found]);
 
   function followDrag(operation: DragOverEvent["operation"]) {
     if (!latest.current) return;
@@ -131,7 +137,10 @@ export default function TodoPage() {
   function handleDelete(current: Board, id: string) {
     update(
       mapColumns(current, (todos) => todos.filter((item) => item.id !== id)),
-      () => deleteTodo(id),
+      async () => {
+        await moveToTrash("todo", id);
+        showTrashed("Task", { kind: "todo", id });
+      },
     );
     setDialog(null);
   }
@@ -180,7 +189,7 @@ export default function TodoPage() {
             <TodoColumn
               key={status}
               status={status}
-              label={LABEL[status]}
+              label={STATUS_LABEL[status]}
               todos={board[status]}
               onEdit={(todo) => setDialog({ todo })}
               draggingId={draggingId}

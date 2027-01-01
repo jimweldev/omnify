@@ -119,7 +119,7 @@ export default function VaultPage() {
           <h2 className="mt-4 font-display text-lg font-semibold">No credentials yet</h2>
           <p className="mt-1 max-w-sm text-sm text-muted">
             Save logins, API keys and other secrets here. They are encrypted, and only your Windows
-            account on this PC can read them.
+            account on this PC can read them. If you have a vault file, import it in Settings.
           </p>
           <button type="button" className={`mt-5 ${primaryButtonClass}`} onClick={add}>
             Add credential
@@ -142,7 +142,8 @@ export default function VaultPage() {
                       <div className="min-w-0 flex-1">
                         <p className="font-medium">Can't be read on this PC</p>
                         <p className="text-sm text-muted">
-                          It was saved on another PC or Windows account.
+                          It was saved on another PC or Windows account. Import your vault file in
+                          Settings to read it.
                         </p>
                       </div>
                       <button

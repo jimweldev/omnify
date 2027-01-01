@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { AlarmClock, CircleCheck, Cookie, X, type LucideIcon } from "lucide-react";
+import { AlarmClock, CircleCheck, Cookie, HardDrive, X, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { buttonClass, iconButtonClass } from "../components/buttons";
 import CredentialDialog from "../components/CredentialDialog";
 import type { ActionItem, ActionItems } from "../lib/actionItems";
+import { chooseBackupFolder, setAutoBackup } from "../lib/backup";
 import { describeLastRun, dismissDaily, runDailyNow, type DailyTask } from "../lib/daily";
 import { showError, showReplies } from "../lib/toast";
 import { describeExpiry, getCredential, type Credential } from "../lib/vault";
@@ -21,7 +22,7 @@ function Row({ Icon, title, detail, children }: RowProps) {
       <Icon size={18} className="shrink-0 text-muted" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{title}</p>
-        <p className="text-sm text-work-text select-text">{detail}</p>
+        <p className="text-sm break-words text-work-text select-text">{detail}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">{children}</div>
     </li>
@@ -61,6 +62,26 @@ export default function ActionItemsPage({ items, error, reload }: ActionItems) {
   );
 
   const row = (item: ActionItem) => {
+    if (item.type === "backup") {
+      return (
+        <Row key="backup" Icon={HardDrive} title="Automatic backup failed" detail={item.error}>
+          <button
+            type="button"
+            className={buttonClass}
+            onClick={() => attempt(chooseBackupFolder)}
+          >
+            Folder…
+          </button>
+          <button
+            type="button"
+            className={buttonClass}
+            onClick={() => attempt(() => setAutoBackup(true))}
+          >
+            Try again
+          </button>
+        </Row>
+      );
+    }
     if (item.type === "cookies") {
       const { id, name, expires } = item;
       return (
@@ -113,7 +134,7 @@ export default function ActionItemsPage({ items, error, reload }: ActionItems) {
           <h2 className="mt-4 font-display text-lg font-semibold">Nothing to fix</h2>
           <p className="mt-1 max-w-sm text-sm text-muted">
             Daily tasks with API requests that failed or were missed show up here, and cookies in
-            the vault that are about to expire.
+            the vault that are about to expire. So do automatic backups that failed.
           </p>
         </div>
       )}

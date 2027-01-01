@@ -14,7 +14,9 @@ import {
   setDailyEnabled,
   type DailyTask,
 } from "../lib/daily";
+import { reveal } from "../lib/reveal";
 import { showError, showReplies } from "../lib/toast";
+import type { TrashRef } from "../lib/trash";
 
 function describeTask({ days, requests, autoSend }: DailyTask) {
   if (!requests.length) return describeDays(days);
@@ -22,7 +24,8 @@ function describeTask({ days, requests, autoSend }: DailyTask) {
   return `${describeDays(days)}, ${count}${autoSend ? "" : " to send yourself"}`;
 }
 
-export default function DailyPage() {
+/** `found` is the task to show after a search. */
+export default function DailyPage({ found }: { found: TrashRef | null }) {
   const [tasks, setTasks] = useState<DailyTask[] | null>(null);
   // Adds a task unless `task` is set.
   const [dialog, setDialog] = useState<{ task: DailyTask | null } | null>(null);
@@ -48,6 +51,11 @@ export default function DailyPage() {
       unlisten.then((stop) => stop(), console.error);
     };
   }, [load]);
+
+  const loaded = tasks !== null;
+  useEffect(() => {
+    if (loaded && found) reveal(found.id);
+  }, [loaded, found]);
 
   async function attempt(action: () => Promise<void>) {
     try {
@@ -107,7 +115,7 @@ export default function DailyPage() {
       {!!tasks?.length && (
         <ul className="mt-5 divide-y divide-line rounded-xl border border-line px-5">
           {tasks.map((task) => (
-            <li key={task.id} className="py-3">
+            <li key={task.id} data-item-id={task.id} className="py-3">
               <div className="flex items-center gap-4">
                 <button
                   type="button"

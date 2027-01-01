@@ -335,3 +335,56 @@
 [data-dnd-placeholder] > * {
   visibility: hidden;
 }
+
+/* Otherwise the margins get the dark color of the window. */
+@page {
+  background: #fff;
+}
+
+/* Only on paper, where it is the only thing that shows. */
+.print-only {
+  display: none;
+}
+
+@media print {
+  html:has(.print-only),
+  body:has(> .print-only) {
+    background: #fff !important;
+  }
+
+  body:has(> .print-only) > :not(.print-only) {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block;
+    color: #000;
+    font-size: 11pt;
+    line-height: 1.45;
+  }
+
+  .print-only h1 {
+    font-size: 20pt;
+    font-weight: 600;
+  }
+
+  .print-only h2 {
+    margin-top: 16pt;
+    font-size: 13pt;
+    font-weight: 600;
+  }
+
+  .print-only p {
+    margin-top: 8pt;
+    white-space: pre-line;
+  }
+
+  .print-only li {
+    margin-top: 8pt;
+    break-inside: avoid;
+  }
+
+  .print-only li p {
+    margin-top: 2pt;
+  }
+}

@@ -272,14 +272,14 @@ async fn read_start_maximized(pool: &SqlitePool) -> sqlx::Result<bool> {
     Ok(saved.as_deref() == Some("true"))
 }
 
-async fn read(pool: &SqlitePool, key: &str) -> sqlx::Result<Option<String>> {
+pub async fn read(pool: &SqlitePool, key: &str) -> sqlx::Result<Option<String>> {
     sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
         .bind(key)
         .fetch_optional(pool)
         .await
 }
 
-async fn write(pool: &SqlitePool, key: &str, value: &str) -> sqlx::Result<()> {
+pub async fn write(pool: &SqlitePool, key: &str, value: &str) -> sqlx::Result<()> {
     sqlx::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP",

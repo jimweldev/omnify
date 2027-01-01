@@ -105,6 +105,7 @@ export const setDailyDone = (id: string, done: boolean) =>
   invoke<void>("daily_set_done", { id, done });
 /** Takes the last failure off the action items. */
 export const dismissDaily = (id: string) => invoke<void>("daily_dismiss", { id });
+/** Moves it to the trash. */
 export const deleteDaily = (id: string) => invoke<void>("daily_delete", { id });
 /** Sends the requests, also those that aren't sent automatically. Resolves to how each request went. */
 export const runDailyNow = (id: string) => invoke<Reply[]>("daily_run_now", { id });

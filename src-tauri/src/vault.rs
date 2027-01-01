@@ -2,6 +2,8 @@
 //! operating system's credential store (Windows Credential Manager), so neither the
 //! database nor a backup of it can be read on its own.
 
+pub mod transfer;
+
 use std::{sync::Mutex, thread, time::Duration};
 
 use arboard::Clipboard;
@@ -11,7 +13,7 @@ use chacha20poly1305::{
     Key, KeyInit, XChaCha20Poly1305, XNonce,
     aead::{Aead, Payload},
 };
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sqlx::SqlitePool;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
@@ -28,7 +30,7 @@ const CLIPBOARD_SECONDS: u64 = 30;
 const UNREADABLE: &str = "This credential was saved on another PC or Windows account, \
                           so it can't be read here";
 
-type VaultKey = Zeroizing<[u8; KEY_LEN]>;
+pub type VaultKey = Zeroizing<[u8; KEY_LEN]>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -204,7 +206,7 @@ fn key_entry(app: &AppHandle) -> keyring::Result<keyring::Entry> {
 }
 
 /// Returns `None` if no key was ever created for this user on this computer.
-fn load_key(app: &AppHandle) -> Result<Option<VaultKey>, String> {
+pub fn load_key(app: &AppHandle) -> Result<Option<VaultKey>, String> {
     let secret = match key_entry(app).and_then(|entry| entry.get_secret()) {
         Ok(secret) => Zeroizing::new(secret),
         Err(keyring::Error::NoEntry) => return Ok(None),
@@ -217,7 +219,7 @@ fn load_key(app: &AppHandle) -> Result<Option<VaultKey>, String> {
     Ok(Some(Zeroizing::new(key)))
 }
 
-fn load_or_create_key(app: &AppHandle) -> Result<VaultKey, String> {
+pub fn load_or_create_key(app: &AppHandle) -> Result<VaultKey, String> {
     // Two first saves at once must not each create a key.
     static LOCK: Mutex<()> = Mutex::new(());
     let _guard = LOCK.lock().unwrap();
@@ -247,12 +249,12 @@ fn cipher(key: &VaultKey) -> XChaCha20Poly1305 {
 }
 
 /// The id is authenticated too, so encrypted data can't be moved to another item.
-fn encrypt(
+pub fn encrypt(
     key: &VaultKey,
     id: &str,
-    credential: &Credential,
+    item: &impl Serialize,
 ) -> Result<([u8; NONCE_LEN], Vec<u8>), String> {
-    let json = Zeroizing::new(serde_json::to_vec(credential).map_err(|error| error.to_string())?);
+    let json = Zeroizing::new(serde_json::to_vec(item).map_err(|error| error.to_string())?);
     let nonce = random::<NONCE_LEN>()?;
     let payload = Payload {
         msg: &json,
@@ -260,11 +262,16 @@ fn encrypt(
     };
     let data = cipher(key)
         .encrypt(&XNonce::from(nonce), payload)
-        .map_err(|_| "Couldn't encrypt the credential")?;
+        .map_err(|_| "Couldn't encrypt the data")?;
     Ok((nonce, data))
 }
 
-fn decrypt(key: Option<&VaultKey>, id: &str, nonce: &[u8], data: &[u8]) -> Option<Credential> {
+pub fn decrypt<T: DeserializeOwned>(
+    key: Option<&VaultKey>,
+    id: &str,
+    nonce: &[u8],
+    data: &[u8],
+) -> Option<T> {
     let nonce: [u8; NONCE_LEN] = nonce.try_into().ok()?;
     let payload = Payload {
         msg: data,
@@ -274,15 +281,30 @@ fn decrypt(key: Option<&VaultKey>, id: &str, nonce: &[u8], data: &[u8]) -> Optio
     serde_json::from_slice(&json).ok()
 }
 
-async fn list(pool: &SqlitePool, key: Option<&VaultKey>) -> Result<Vec<Summary>, String> {
+/// Every credential with its id, or `None` for the ones that can't be read here.
+async fn read_all(
+    pool: &SqlitePool,
+    key: Option<&VaultKey>,
+) -> Result<Vec<(String, Option<Credential>)>, String> {
     let rows: Vec<(String, Vec<u8>, Vec<u8>)> =
         sqlx::query_as("SELECT id, nonce, data FROM vault_items")
             .fetch_all(pool)
             .await
             .map_err(|error| error.to_string())?;
-    let mut items: Vec<Summary> = rows
+    Ok(rows
         .into_iter()
-        .map(|(id, nonce, data)| match decrypt(key, &id, &nonce, &data) {
+        .map(|(id, nonce, data)| {
+            let credential = decrypt(key, &id, &nonce, &data);
+            (id, credential)
+        })
+        .collect())
+}
+
+async fn list(pool: &SqlitePool, key: Option<&VaultKey>) -> Result<Vec<Summary>, String> {
+    let mut items: Vec<Summary> = read_all(pool, key)
+        .await?
+        .into_iter()
+        .map(|(id, credential)| match credential {
             Some(credential) => Summary::Readable {
                 id,
                 kind: credential.kind,
@@ -350,7 +372,16 @@ async fn save(
             .map(|byte| format!("{byte:02x}"))
             .collect(),
     };
-    let (nonce, data) = encrypt(key, &id, &credential)?;
+    store(pool, key, &id, &credential).await
+}
+
+async fn store(
+    db: impl sqlx::SqliteExecutor<'_>,
+    key: &VaultKey,
+    id: &str,
+    credential: &Credential,
+) -> Result<(), String> {
+    let (nonce, data) = encrypt(key, id, credential)?;
     sqlx::query(
         "INSERT INTO vault_items (id, nonce, data) VALUES (?, ?, ?)
          ON CONFLICT(id) DO UPDATE
@@ -359,7 +390,7 @@ async fn save(
     .bind(id)
     .bind(nonce.as_slice())
     .bind(data)
-    .execute(pool)
+    .execute(db)
     .await
     .map(|_| ())
     .map_err(|error| error.to_string())
@@ -375,10 +406,14 @@ async fn delete(pool: &SqlitePool, id: &str) -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
-    fn credential(name: &str) -> Credential {
+    pub fn key() -> VaultKey {
+        Zeroizing::new(random().unwrap())
+    }
+
+    pub fn credential(name: &str) -> Credential {
         Credential {
             kind: Kind::Login,
             name: name.into(),
@@ -391,7 +426,7 @@ mod tests {
         }
     }
 
-    async fn pool() -> SqlitePool {
+    pub async fn pool() -> SqlitePool {
         let pool = sqlx::sqlite::SqlitePoolOptions::new()
             .max_connections(1)
             .connect("sqlite::memory:")
@@ -414,11 +449,12 @@ mod tests {
             decrypt(Some(&key), "a", &nonce, &data),
             Some(credential("Mail"))
         );
-        assert_eq!(decrypt(Some(&other), "a", &nonce, &data), None);
-        assert_eq!(decrypt(Some(&key), "b", &nonce, &data), None, "moved");
-        assert_eq!(decrypt(None, "a", &nonce, &data), None);
+        let open = |key, id, data: &[u8]| decrypt::<Credential>(key, id, &nonce, data);
+        assert_eq!(open(Some(&other), "a", &data), None);
+        assert_eq!(open(Some(&key), "b", &data), None, "moved");
+        assert_eq!(open(None, "a", &data), None);
         data[0] ^= 1;
-        assert_eq!(decrypt(Some(&key), "a", &nonce, &data), None, "changed");
+        assert_eq!(open(Some(&key), "a", &data), None, "changed");
     }
 
     #[test]

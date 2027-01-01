@@ -16,6 +16,7 @@ import {
   type Reply,
 } from "../lib/daily";
 import { removeRequest } from "../lib/requestValues";
+import { showTrashed } from "../lib/toast";
 import { listCredentials, type CredentialSummary } from "../lib/vault";
 import { buttonClass, primaryButtonClass } from "./buttons";
 import Dialog from "./Dialog";
@@ -309,6 +310,7 @@ export default function DailyDialog({ task, onDone, onClose }: Props) {
               onClick={() =>
                 run(async () => {
                   await deleteDaily(task.id);
+                  showTrashed("Daily task", { kind: "daily", id: task.id });
                   onDone();
                 })
               }

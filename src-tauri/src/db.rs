@@ -54,6 +54,18 @@ pub fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0007_create_note_images.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 8,
+            description: "add_trash",
+            sql: include_str!("../migrations/0008_add_trash.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 9,
+            description: "create_family",
+            sql: include_str!("../migrations/0009_create_family.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 

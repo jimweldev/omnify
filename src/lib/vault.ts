@@ -69,6 +69,14 @@ export const deleteCredential = (id: string) => invoke<boolean>("vault_delete", 
 /** Cleared from the clipboard after 30 seconds. */
 export const copyCredential = (id: string, field: "username" | "secret") =>
   invoke<void>("vault_copy", { id, field });
+/** Asks where to save the vault, protected by the password. Resolves to null if cancelled. */
+export const exportVault = (password: string) =>
+  invoke<{ path: string; credentials: number; people: number; unreadable: number } | null>("vault_export", { password });
+/** Asks for a vault file. Resolves to its path, or null if cancelled. */
+export const chooseVaultFile = () => invoke<string | null>("vault_choose_import");
+/** Adds the credentials and people that are missing or can't be read on this PC. */
+export const importVault = (path: string, password: string) =>
+  invoke<{ credentials: number; people: number; kept: number }>("vault_import", { path, password });
 /** Opens the website in a window and resolves to its cookies when the user closes that window. */
 export const signIn = (url: string, names: string) => invoke<Cookies>("sign_in", { url, names });
 /** Signs the sign-in window out of every website. Cookies in the vault stay. */

@@ -258,17 +258,25 @@ pub async fn daily_dismiss(
     Ok(())
 }
 
+/// Moves it to the trash, where it no longer runs.
 #[tauri::command]
 pub async fn daily_delete(
     app: AppHandle,
     state: State<'_, SettingsState>,
     id: String,
 ) -> Result<(), String> {
-    sqlx::query("DELETE FROM daily_tasks WHERE id = ?")
-        .bind(id)
-        .execute(&state.pool)
-        .await
-        .map_err(|error| error.to_string())?;
+    trash(&state.pool, &id).await?;
+    let _ = app.emit(CHANGED_EVENT, ());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn daily_restore(
+    app: AppHandle,
+    state: State<'_, SettingsState>,
+    id: String,
+) -> Result<(), String> {
+    restore(&state.pool, &id, Local::now().timestamp()).await?;
     let _ = app.emit(CHANGED_EVENT, ());
     Ok(())
 }
@@ -546,7 +554,7 @@ fn remind(app: &AppHandle, task: &DailyTask) {
     });
 }
 
-fn notify(app: &AppHandle, title: &str, body: &str) {
+pub fn notify(app: &AppHandle, title: &str, body: &str) {
     if !settings::notifications(app) {
         return;
     }
@@ -568,10 +576,31 @@ async fn record(app: &AppHandle, id: &str, last_run: &LastRun) {
     let _ = app.emit(CHANGED_EVENT, ());
 }
 
+async fn trash(pool: &SqlitePool, id: &str) -> Result<(), String> {
+    sqlx::query("UPDATE daily_tasks SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?")
+        .bind(id)
+        .execute(pool)
+        .await
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
+/// Alarms that passed while it was in the trash are not run.
+async fn restore(pool: &SqlitePool, id: &str, now: i64) -> Result<(), String> {
+    sqlx::query("UPDATE daily_tasks SET deleted_at = NULL, checked_until = ? WHERE id = ?")
+        .bind(now)
+        .bind(id)
+        .execute(pool)
+        .await
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
+/// Every task that isn't in the trash.
 async fn list(pool: &SqlitePool) -> Result<Vec<DailyTask>, String> {
     let rows: Vec<Row> = sqlx::query_as(
         "SELECT id, name, time, days, enabled, action, checked_until, done_on, last_run
-         FROM daily_tasks ORDER BY time, name COLLATE NOCASE",
+         FROM daily_tasks WHERE deleted_at IS NULL ORDER BY time, name COLLATE NOCASE",
     )
     .fetch_all(pool)
     .await
@@ -758,10 +787,14 @@ mod tests {
                 .connect("sqlite::memory:")
                 .await
                 .unwrap();
-            sqlx::query(include_str!("../migrations/0005_create_daily_tasks.sql"))
-                .execute(&pool)
-                .await
-                .unwrap();
+            for sql in [
+                include_str!("../migrations/0003_create_notes.sql"),
+                include_str!("../migrations/0004_create_todos.sql"),
+                include_str!("../migrations/0005_create_daily_tasks.sql"),
+                include_str!("../migrations/0008_add_trash.sql"),
+            ] {
+                sqlx::raw_sql(sql).execute(&pool).await.unwrap();
+            }
             let draft = |name: &str, time: &str, days| Draft {
                 name: name.into(),
                 time: time.into(),
@@ -796,6 +829,13 @@ mod tests {
             let tasks = list(&pool).await.unwrap();
             assert_eq!(tasks.len(), 2);
             assert_eq!((tasks[1].name.as_str(), tasks[1].checked_until), ("C", 5));
+
+            trash(&pool, &tasks[0].id).await.unwrap();
+            assert_eq!(list(&pool).await.unwrap().len(), 1);
+            assert!(find(&pool, &tasks[0].id).await.is_err());
+            restore(&pool, &tasks[0].id, 7).await.unwrap();
+            let restored = find(&pool, &tasks[0].id).await.unwrap();
+            assert_eq!((restored.name.as_str(), restored.checked_until), ("B", 7));
 
             assert!(claim(&pool, &tasks[1], 9).await.unwrap());
             assert!(!claim(&pool, &tasks[1], 9).await.unwrap());

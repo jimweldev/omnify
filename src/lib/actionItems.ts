@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { getAutoBackup, onBackupChanged } from "./backup";
 import { listDaily, onDailyChanged, type DailyTask } from "./daily";
 import { expiresSoon, listCredentials, onVaultChanged } from "./vault";
 
@@ -10,7 +11,8 @@ export type ActionItem =
       task: DailyTask & { lastRun: NonNullable<DailyTask["lastRun"]> };
       cookiesId: string | null;
     }
-  | { type: "cookies"; id: string; name: string; expires: number };
+  | { type: "cookies"; id: string; name: string; expires: number }
+  | { type: "backup"; error: string };
 
 export interface ActionItems {
   items: ActionItem[] | null;
@@ -28,11 +30,16 @@ function needsAction({ enabled, requests, autoSend, lastRun }: DailyTask) {
 }
 
 async function findItems(): Promise<ActionItem[]> {
-  const [tasks, credentials] = await Promise.all([listDaily(), listCredentials()]);
+  const [tasks, credentials, backup] = await Promise.all([
+    listDaily(),
+    listCredentials(),
+    getAutoBackup(),
+  ]);
   const cookies = credentials.flatMap((item) =>
     item.status === "readable" && item.kind === "cookies" ? [item] : [],
   );
   const items: ActionItem[] = [];
+  if (backup.enabled && backup.error) items.push({ type: "backup", error: backup.error });
   for (const task of tasks) {
     const { lastRun } = task;
     if (!lastRun || !needsAction(task)) continue;
@@ -65,7 +72,7 @@ export function useActionItems(): ActionItems {
 
   useEffect(() => {
     reload();
-    const listeners = [onDailyChanged(reload), onVaultChanged(reload)];
+    const listeners = [onDailyChanged(reload), onVaultChanged(reload), onBackupChanged(reload)];
     const timer = setInterval(reload, RELOAD_INTERVAL);
     window.addEventListener("focus", reload);
     return () => {

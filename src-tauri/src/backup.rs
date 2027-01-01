@@ -1,3 +1,5 @@
+pub mod auto;
+
 use std::{
     fs, io,
     path::{Path, PathBuf},
@@ -180,7 +182,7 @@ async fn check(path: &Path) -> Result<(), String> {
     }
 }
 
-fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
+pub fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(suffix);
     name.into()
@@ -197,14 +199,14 @@ fn remove_if_exists(path: &Path) -> io::Result<()> {
 mod tests {
     use super::*;
 
-    fn temp_dir(name: &str) -> PathBuf {
+    pub fn temp_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("omnify-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
     }
 
-    async fn create(path: &Path, version: i64, theme: &str) -> SqlitePool {
+    pub async fn create(path: &Path, version: i64, theme: &str) -> SqlitePool {
         fs::write(path, "").unwrap();
         let pool = db::open(path).await.unwrap();
         for sql in [

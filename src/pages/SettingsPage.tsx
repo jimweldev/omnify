@@ -1,16 +1,25 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { getVersion } from "@tauri-apps/api/app";
-import { Moon, Sun, Volume2, type LucideIcon } from "lucide-react";
-import { buttonClass } from "../components/buttons";
+import { FolderOpen, Moon, Sun, Volume2, type LucideIcon } from "lucide-react";
+import { buttonClass, iconButtonClass } from "../components/buttons";
 import Segmented from "../components/Segmented";
 import ShortcutInput from "../components/ShortcutInput";
 import Switch from "../components/Switch";
+import { ExportVaultDialog, ImportVaultDialog } from "../components/VaultFileDialogs";
 import VolumeSlider from "../components/VolumeSlider";
-import type { Phase } from "../lib/pomodoro";
 import {
   backupDatabase,
-  previewChime,
+  chooseBackupFolder,
+  getAutoBackup,
+  onBackupChanged,
+  openBackupFolder,
   restoreDatabase,
+  setAutoBackup,
+  type AutoBackup,
+} from "../lib/backup";
+import type { Phase } from "../lib/pomodoro";
+import {
+  previewChime,
   saveAutostart,
   saveChimes,
   saveNotifications,
@@ -22,6 +31,7 @@ import {
   type Theme,
 } from "../lib/settings";
 import type { Updater, UpdaterState } from "../lib/useUpdater";
+import { chooseVaultFile } from "../lib/vault";
 
 const THEMES: { value: Theme; label: string; Icon: LucideIcon }[] = [
   { value: "light", label: "Light", Icon: Sun },
@@ -50,6 +60,25 @@ function updaterMessage(state: UpdaterState): string {
     case "error":
       return `Update failed: ${state.message}`;
   }
+}
+
+function describeAutoBackup({ enabled, folder, isDefaultFolder, lastSaved }: AutoBackup) {
+  if (!enabled) return "Saves a backup every day and keeps the last 7.";
+  const last = lastSaved
+    ? `Last saved ${new Date(lastSaved).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.`
+    : "Not saved yet.";
+  return (
+    <>
+      <span className="block">Every day, keeping the last 7. {last}</span>
+      <span className="block">{folder}</span>
+      {isDefaultFolder && (
+        <span className="block">
+          Choose a folder on another drive or in the cloud to be safe if this disk fails. Everything
+          except the vault and family can be read in a backup.
+        </span>
+      )}
+    </>
+  );
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -102,6 +131,9 @@ export default function SettingsPage({ settings, onChange, updater }: Props) {
   const [version, setVersion] = useState("");
   const [backupPath, setBackupPath] = useState<string | null>(null);
   const [dataBusy, setDataBusy] = useState(false);
+  const [autoBackup, setAutoBackupStatus] = useState<AutoBackup | null>(null);
+  /** The open vault dialog. An import has the file that was chosen. */
+  const [vaultDialog, setVaultDialog] = useState<"export" | { path: string } | null>(null);
   const [chimePlaying, setChimePlaying] = useState(false);
   const { state, lastChecked, checkForUpdate, install } = updater;
   const updateBusy = state.status === "checking" || state.status === "installing";
@@ -109,6 +141,22 @@ export default function SettingsPage({ settings, onChange, updater }: Props) {
   useEffect(() => {
     getVersion().then(setVersion, console.error);
   }, []);
+
+  const loadAutoBackup = useCallback(
+    () =>
+      getAutoBackup().then(setAutoBackupStatus, (reason) =>
+        setErrors((current) => ({ ...current, autoBackup: String(reason) })),
+      ),
+    [],
+  );
+
+  useEffect(() => {
+    loadAutoBackup();
+    const listener = onBackupChanged(loadAutoBackup);
+    return () => {
+      listener.then((stop) => stop(), console.error);
+    };
+  }, [loadAutoBackup]);
 
   /** Runs an action and shows its error, if any, on the given row. */
   async function attempt(row: string, action: () => Promise<void>) {
@@ -145,6 +193,12 @@ export default function SettingsPage({ settings, onChange, updater }: Props) {
     await attempt("data", action);
     setDataBusy(false);
   }
+
+  const changeAutoBackup = (action: () => Promise<void>) =>
+    changeData(async () => {
+      await attempt("autoBackup", action);
+      await loadAutoBackup();
+    });
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -269,11 +323,45 @@ export default function SettingsPage({ settings, onChange, updater }: Props) {
 
       <Section title="Data">
         <Row
+          title="Automatic backup"
+          description={autoBackup && describeAutoBackup(autoBackup)}
+          error={errors.autoBackup ?? (autoBackup?.enabled ? autoBackup.error : null)}
+        >
+          {autoBackup?.enabled && (
+            <>
+              <button
+                type="button"
+                aria-label="Open the backup folder"
+                data-tooltip="Open folder"
+                className={iconButtonClass}
+                onClick={() => attempt("autoBackup", openBackupFolder)}
+              >
+                <FolderOpen size={17} />
+              </button>
+              <button
+                type="button"
+                className={`mr-2 ${buttonClass}`}
+                disabled={dataBusy}
+                onClick={() => changeAutoBackup(chooseBackupFolder)}
+              >
+                Folder…
+              </button>
+            </>
+          )}
+          <Switch
+            label="Automatic backup"
+            checked={autoBackup?.enabled ?? false}
+            disabled={!autoBackup || dataBusy}
+            onChange={(enabled) => changeAutoBackup(() => setAutoBackup(enabled))}
+          />
+        </Row>
+
+        <Row
           title="Backup"
           description={
             backupPath
               ? `Saved to ${backupPath}`
-              : "Restoring replaces all current data and restarts Omnify. Vault credentials in a backup can only be read by your Windows account on this PC."
+              : "Restoring replaces all current data and restarts Omnify. The vault and family in a backup can only be read by your Windows account on this PC, so export the vault file too."
           }
           error={errors.data}
         >
@@ -292,6 +380,28 @@ export default function SettingsPage({ settings, onChange, updater }: Props) {
             onClick={() => changeData(async () => setBackupPath(await backupDatabase()))}
           >
             Back up…
+          </button>
+        </Row>
+
+        <Row
+          title="Vault file"
+          description="Your vault and family, protected by a password you choose. Import it after reinstalling Windows or on a new PC."
+          error={errors.vault}
+        >
+          <button
+            type="button"
+            className={buttonClass}
+            onClick={() =>
+              attempt("vault", async () => {
+                const path = await chooseVaultFile();
+                if (path) setVaultDialog({ path });
+              })
+            }
+          >
+            Import…
+          </button>
+          <button type="button" className={buttonClass} onClick={() => setVaultDialog("export")}>
+            Export…
           </button>
         </Row>
       </Section>
@@ -320,6 +430,11 @@ export default function SettingsPage({ settings, onChange, updater }: Props) {
           </button>
         </Row>
       </Section>
+
+      {vaultDialog === "export" && <ExportVaultDialog onClose={() => setVaultDialog(null)} />}
+      {vaultDialog && vaultDialog !== "export" && (
+        <ImportVaultDialog path={vaultDialog.path} onClose={() => setVaultDialog(null)} />
+      )}
     </div>
   );
 }

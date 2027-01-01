@@ -146,7 +146,11 @@ export default function NoteEditor({
             aria-label="Delete note"
             data-tooltip="Delete note"
             className="grid size-8 place-items-center rounded-md text-muted hover:bg-hover hover:text-ink"
-            onClick={onDelete}
+            onClick={async () => {
+              // The trash gets the newest text.
+              await flush();
+              onDelete();
+            }}
           >
             <Trash2 size={16} />
           </button>

@@ -4,18 +4,31 @@ import {
   CircleAlert,
   KeyRound,
   NotebookPen,
+  Search,
   Settings,
   SquareKanban,
   Timer,
+  Trash2,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { PHASE_LABEL, pomodoroAt, useNow } from "../lib/pomodoro";
 
-export type Page = "pomodoro" | "todo" | "daily" | "actions" | "notes" | "vault" | "settings";
+export type Page =
+  | "pomodoro"
+  | "todo"
+  | "daily"
+  | "actions"
+  | "notes"
+  | "family"
+  | "vault"
+  | "trash"
+  | "settings";
 
 interface Props {
   page: Page;
   onNavigate: (page: Page) => void;
+  onSearch: () => void;
   updateAvailable: boolean;
   actionItems: number;
 }
@@ -43,7 +56,13 @@ function TimeLeft() {
   );
 }
 
-export default function Sidebar({ page, onNavigate, updateAvailable, actionItems }: Props) {
+export default function Sidebar({
+  page,
+  onNavigate,
+  onSearch,
+  updateAvailable,
+  actionItems,
+}: Props) {
   const item = (id: Page, label: string, Icon: LucideIcon, extra?: ReactNode) => (
     <button
       type="button"
@@ -63,13 +82,25 @@ export default function Sidebar({ page, onNavigate, updateAvailable, actionItems
 
   return (
     <nav aria-label="Main" className="frame flex w-52 shrink-0 flex-col gap-1 px-2 pt-1 pb-3">
+      <button
+        type="button"
+        aria-keyshortcuts="Control+K"
+        onClick={onSearch}
+        className="mb-1 flex w-full items-center gap-3 rounded-lg border border-line-strong px-3 py-1.5 text-left text-sm text-muted hover:bg-hover hover:text-ink"
+      >
+        <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+        Search
+        <span className="ml-auto text-xs">Ctrl+K</span>
+      </button>
       {item("pomodoro", "Pomodoro", Timer, <TimeLeft />)}
       {item("todo", "Todo", SquareKanban)}
       {item("daily", "Daily tasks", AlarmClock)}
       {item("actions", "Action items", CircleAlert, !!actionItems && <Badge>{actionItems}</Badge>)}
       {item("notes", "Notes", NotebookPen)}
+      {item("family", "Family", Users)}
       {item("vault", "Vault", KeyRound)}
-      <div className="mt-auto">
+      <div className="mt-auto space-y-1">
+        {item("trash", "Trash", Trash2)}
         {item(
           "settings",
           "Settings",

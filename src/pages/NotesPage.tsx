@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FolderPlus, NotebookPen, Plus } from "lucide-react";
-import { buttonClass, iconButtonClass, primaryButtonClass } from "../components/buttons";
-import Dialog from "../components/Dialog";
+import { iconButtonClass, primaryButtonClass } from "../components/buttons";
 import FolderDialog from "../components/FolderDialog";
 import NoteEditor from "../components/NoteEditor";
 import NoteList from "../components/NoteList";
 import SearchInput from "../components/SearchInput";
 import {
   deleteFolder,
-  deleteNote,
   getNote,
   listFolders,
   listNotes,
@@ -23,19 +21,21 @@ import {
   type Place,
 } from "../lib/notes";
 import { deleteUnusedImages } from "../lib/noteImages";
+import { showTrashed } from "../lib/toast";
+import { moveToTrash, onRestored, type TrashRef } from "../lib/trash";
 
 /** Adds a folder unless `folder` is set. `noteId` is a note to put in the new folder. */
 type OpenFolderDialog = { folder: Folder | null; noteId?: string };
 
 const NO_PLACE: Place = { folderId: null, pinned: false };
 
-export default function NotesPage() {
+/** `found` is the note to open after a search. */
+export default function NotesPage({ found }: { found: TrashRef | null }) {
   const [items, setItems] = useState<NoteSummary[] | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [note, setNote] = useState<Note | null>(null);
   const [folderDialog, setFolderDialog] = useState<OpenFolderDialog | null>(null);
   const [search, setSearch] = useState("");
-  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requested = useRef<string>(undefined);
   const deleted = useRef(new Set<string>());
@@ -60,11 +60,26 @@ export default function NotesPage() {
       ([notes, folders]) => {
         setItems(notes);
         setFolders(folders);
-        if (notes[0]) open(notes[0].id);
+        if (notes[0] && !requested.current) open(notes[0].id);
       },
       (reason) => setError(`Couldn't load your notes: ${reason}`),
     );
   }, [open]);
+
+  useEffect(() => {
+    if (found) open(found.id);
+  }, [found, open]);
+
+  useEffect(
+    () =>
+      onRestored(({ kind, id }) => {
+        if (kind !== "note") return;
+        deleted.current.delete(id);
+        listNotes().then(setItems, console.error);
+        open(id);
+      }),
+    [open],
+  );
 
   function add(folderId: string | null = null) {
     const place = { ...NO_PLACE, folderId };
@@ -150,10 +165,9 @@ export default function NotesPage() {
   }
 
   async function remove(id: string) {
-    setConfirming(false);
     deleted.current.add(id);
     try {
-      await deleteNote(id);
+      if (await moveToTrash("note", id)) showTrashed("Note", { kind: "note", id });
     } catch (reason) {
       deleted.current.delete(id);
       setError(`Couldn't delete the note: ${reason}`);
@@ -233,7 +247,7 @@ export default function NotesPage() {
             onPlace={(changes) => move(note.id, changes)}
             onNewFolder={() => setFolderDialog({ folder: null, noteId: note.id })}
             onSave={save}
-            onDelete={() => setConfirming(true)}
+            onDelete={() => remove(note.id)}
           />
         ) : (
           items?.length === 0 && (
@@ -265,25 +279,6 @@ export default function NotesPage() {
           onDelete={() => folderDialog.folder && removeFolder(folderDialog.folder.id)}
           onClose={() => setFolderDialog(null)}
         />
-      )}
-
-      {confirming && note && (
-        <Dialog title="Delete this note?" onClose={() => setConfirming(false)}>
-          <p className="px-6 pb-6 text-sm">This permanently deletes the note from Omnify.</p>
-          <div className="flex gap-2 border-t border-line px-6 py-4">
-            <button type="button" className={primaryButtonClass} onClick={() => remove(note.id)}>
-              Delete
-            </button>
-            <button
-              type="button"
-              data-autofocus
-              className={buttonClass}
-              onClick={() => setConfirming(false)}
-            >
-              Cancel
-            </button>
-          </div>
-        </Dialog>
       )}
     </div>
   );
