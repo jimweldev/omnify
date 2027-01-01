@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import {
   AlarmClock,
+  CircleAlert,
   KeyRound,
   NotebookPen,
   Settings,
@@ -10,18 +11,19 @@ import {
 } from "lucide-react";
 import { PHASE_LABEL, pomodoroAt, useNow } from "../lib/pomodoro";
 
-export type Page = "pomodoro" | "todo" | "daily" | "notes" | "vault" | "settings";
+export type Page = "pomodoro" | "todo" | "daily" | "actions" | "notes" | "vault" | "settings";
 
 interface Props {
   page: Page;
   onNavigate: (page: Page) => void;
   updateAvailable: boolean;
+  actionItems: number;
 }
 
-function UpdateBadge() {
+function Badge({ children }: { children: ReactNode }) {
   return (
-    <span className="ml-auto rounded-full bg-ink px-2 py-0.5 text-xs font-medium text-frame">
-      Update<span className="sr-only"> available</span>
+    <span className="ml-auto rounded-full bg-ink px-2 py-0.5 text-xs font-medium text-frame tabular-nums">
+      {children}
     </span>
   );
 }
@@ -41,7 +43,7 @@ function TimeLeft() {
   );
 }
 
-export default function Sidebar({ page, onNavigate, updateAvailable }: Props) {
+export default function Sidebar({ page, onNavigate, updateAvailable, actionItems }: Props) {
   const item = (id: Page, label: string, Icon: LucideIcon, extra?: ReactNode) => (
     <button
       type="button"
@@ -64,10 +66,20 @@ export default function Sidebar({ page, onNavigate, updateAvailable }: Props) {
       {item("pomodoro", "Pomodoro", Timer, <TimeLeft />)}
       {item("todo", "Todo", SquareKanban)}
       {item("daily", "Daily tasks", AlarmClock)}
+      {item("actions", "Action items", CircleAlert, !!actionItems && <Badge>{actionItems}</Badge>)}
       {item("notes", "Notes", NotebookPen)}
       {item("vault", "Vault", KeyRound)}
       <div className="mt-auto">
-        {item("settings", "Settings", Settings, updateAvailable && <UpdateBadge />)}
+        {item(
+          "settings",
+          "Settings",
+          Settings,
+          updateAvailable && (
+            <Badge>
+              Update<span className="sr-only"> available</span>
+            </Badge>
+          ),
+        )}
       </div>
     </nav>
   );

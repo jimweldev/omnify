@@ -15,7 +15,6 @@ import {
   SECRET_LABEL,
   signIn,
   USERNAME_LABEL,
-  type Cookies,
   type Credential,
   type CredentialKind,
 } from "../lib/vault";
@@ -34,6 +33,7 @@ const common = {
   url: z.string(),
   notes: z.string(),
   cookieNames: z.string(),
+  expires: z.number().nullable(),
 };
 /** The secret isn't trimmed, because spaces can be part of it. */
 const secret = (message: string) => z.string().min(1, message);
@@ -62,11 +62,16 @@ const EMPTY: Credential = {
   url: "",
   notes: "",
   cookieNames: "",
+  expires: null,
 };
 
-function describeCookies({ count, expires }: Cookies) {
+/** `expires` is null if it isn't known or doesn't say when the sign-in ends. */
+function describeCookies(count: number, expires: number | null, named: boolean) {
   const got = count === 1 ? "Got 1 cookie." : `Got ${count} cookies.`;
-  if (expires === null) return `${got} Save to keep ${count === 1 ? "it" : "them"}.`;
+  if (expires === null) {
+    const hint = named ? "" : " To be told when they expire, enter the names of the ones you need.";
+    return `${got} Save to keep ${count === 1 ? "it" : "them"}.${hint}`;
+  }
   const date = new Date(expires * 1000).toLocaleDateString(undefined, { dateStyle: "medium" });
   return `${got} ${count === 1 ? "It expires" : "The first one expires"} on ${date}. Save to keep ${count === 1 ? "it" : "them"}.`;
 }
@@ -125,8 +130,13 @@ export default function CredentialDialog({ editing, onDone }: Props) {
       try {
         const { url, cookieNames } = form.state.values;
         const cookies = await signIn(url, cookieNames);
+        // Without names, this has every cookie of the website. The first to expire is then
+        // often an unimportant one that lasts minutes, which says nothing about the sign-in.
+        const named = !!cookieNames.trim();
+        const expires = named ? cookies.expires : null;
         form.setFieldValue("secret", cookies.header);
-        setSignInStatus(describeCookies(cookies));
+        form.setFieldValue("expires", expires);
+        setSignInStatus(describeCookies(cookies.count, expires, named));
       } catch (reason) {
         setSignInStatus(null);
         throw reason;
@@ -210,7 +220,8 @@ export default function CredentialDialog({ editing, onDone }: Props) {
                   </button>
                   <button
                     type="button"
-                    title="Signs the sign-in window out of every website"
+                    aria-description="Signs the sign-in window out of every website"
+                    data-tooltip="Signs the sign-in window out of every website"
                     className={buttonClass}
                     disabled={busy}
                     onClick={handleClearSignIns}
@@ -227,7 +238,11 @@ export default function CredentialDialog({ editing, onDone }: Props) {
           )}
           <div className="flex items-start gap-2">
             <div className="flex-1">
-              <form.AppField name="secret">
+              <form.AppField
+                name="secret"
+                // The date belongs to the cookies that were there before.
+                listeners={{ onChange: () => form.setFieldValue("expires", null) }}
+              >
                 {(field) => (
                   <field.Input
                     label={SECRET_LABEL[kind]}
@@ -240,7 +255,7 @@ export default function CredentialDialog({ editing, onDone }: Props) {
             <button
               type="button"
               aria-label={visible ? "Hide" : "Show"}
-              title={visible ? "Hide" : "Show"}
+              data-tooltip={visible ? "Hide" : "Show"}
               className={`mt-6.5 ${iconButtonClass}`}
               onClick={() => setVisible(!visible)}
             >

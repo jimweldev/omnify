@@ -32,7 +32,7 @@ function TodoCard({ todo, index, status, onEdit }: CardProps) {
         ref={handleRef}
         type="button"
         aria-label={`Move ${todo.title}`}
-        title="Drag to move"
+        data-tooltip="Drag to move"
         className="grid h-6 w-5 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted hover:bg-hover hover:text-ink"
       >
         <GripVertical size={14} />
@@ -47,7 +47,7 @@ function TodoCard({ todo, index, status, onEdit }: CardProps) {
       <button
         type="button"
         aria-label={`Edit ${todo.title}`}
-        title="Edit"
+        data-tooltip="Edit"
         onClick={onEdit}
         className="grid size-6 shrink-0 place-items-center rounded-md text-muted opacity-0 group-hover:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100"
       >

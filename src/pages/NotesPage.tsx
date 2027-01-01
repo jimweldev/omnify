@@ -106,7 +106,7 @@ export default function NotesPage() {
           <button
             type="button"
             aria-label="New note"
-            title="New note"
+            data-tooltip="New note"
             className={iconButtonClass}
             onClick={add}
           >

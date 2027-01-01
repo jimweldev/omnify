@@ -28,7 +28,7 @@ function ToolbarButton({ label, Icon, onClick, active, disabled }: ButtonProps) 
     <button
       type="button"
       aria-label={label}
-      title={label}
+      data-tooltip={label}
       aria-pressed={active}
       disabled={disabled}
       // Keeps the text selection when clicked.

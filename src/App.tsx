@@ -3,8 +3,11 @@ import { APP_BODY_ID } from "./components/Dialog";
 import Sidebar, { type Page } from "./components/Sidebar";
 import TitleBar from "./components/TitleBar";
 import Toaster from "./components/Toaster";
+import Tooltips from "./components/Tooltips";
+import { useActionItems } from "./lib/actionItems";
 import { getSettings, type Settings } from "./lib/settings";
 import { useUpdater } from "./lib/useUpdater";
+import ActionItemsPage from "./pages/ActionItemsPage";
 import DailyPage from "./pages/DailyPage";
 import NotesPage from "./pages/NotesPage";
 import PomodoroPage from "./pages/PomodoroPage";
@@ -17,6 +20,7 @@ export default function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [error, setError] = useState<string | null>(null);
   const updater = useUpdater();
+  const actionItems = useActionItems();
 
   useEffect(() => {
     getSettings().then(setSettings, (reason) => setError(String(reason)));
@@ -39,6 +43,7 @@ export default function App() {
             page={page}
             onNavigate={setPage}
             updateAvailable={updater.state.status === "available"}
+            actionItems={actionItems.items?.length ?? 0}
           />
           <main
             className={`min-w-0 flex-1 rounded-tl-xl bg-surface ${
@@ -48,6 +53,7 @@ export default function App() {
             {page === "pomodoro" && <PomodoroPage />}
             {page === "todo" && <TodoPage />}
             {page === "daily" && <DailyPage />}
+            {page === "actions" && <ActionItemsPage {...actionItems} />}
             {page === "notes" && <NotesPage />}
             {page === "vault" && <VaultPage />}
             {page === "settings" && (
@@ -67,6 +73,7 @@ export default function App() {
         </p>
       )}
       {settings && <Toaster theme={settings.theme} />}
+      <Tooltips />
     </div>
   );
 }

@@ -105,7 +105,7 @@ export default function NoteEditor({ note, onSave, onDelete }: Props) {
         <button
           type="button"
           aria-label="Delete note"
-          title="Delete note"
+          data-tooltip="Delete note"
           className={`${iconButtonClass} size-8 shrink-0`}
           onClick={onDelete}
         >

@@ -178,6 +178,30 @@
   color: var(--muted);
 }
 
+.tooltip {
+  animation: tooltip-in 120ms ease-out;
+}
+
+/* Lighter than the page, where a shadow alone would hardly show. */
+:root.dark .tooltip {
+  --surface: #2a3037;
+  --line: #454f59;
+  --chrome: #1c2025;
+}
+
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+    translate: 0 -3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltip {
+    animation: none;
+  }
+}
+
 /* dnd kit hides the gap a dragged card leaves. Show it as the place where the card will land. */
 [data-dnd-placeholder] {
   visibility: visible !important;

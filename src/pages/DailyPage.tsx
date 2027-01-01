@@ -5,6 +5,7 @@ import DailyDialog from "../components/DailyDialog";
 import Switch from "../components/Switch";
 import {
   describeDays,
+  describeLastRun,
   formatTime,
   listDaily,
   onDailyChanged,
@@ -19,16 +20,6 @@ function describeTask({ days, requests, autoSend }: DailyTask) {
   if (!requests.length) return describeDays(days);
   const count = `${requests.length} API ${requests.length === 1 ? "request" : "requests"}`;
   return `${describeDays(days)}, ${count}${autoSend ? "" : " to send yourself"}`;
-}
-
-const STATUS_LABEL = { ok: "Last run", failed: "Failed", missed: "Missed" };
-
-function describeLastRun({ at, status, message }: NonNullable<DailyTask["lastRun"]>) {
-  const when = new Date(at * 1000).toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-  return `${STATUS_LABEL[status]} ${when}: ${message}`;
 }
 
 export default function DailyPage() {
@@ -123,7 +114,7 @@ export default function DailyPage() {
                   role="checkbox"
                   aria-checked={task.doneToday}
                   aria-label={`${task.name} done today`}
-                  title={task.doneToday ? "Done today" : "Mark as done today"}
+                  data-tooltip={task.doneToday ? "Done today" : "Mark as done today"}
                   onClick={() => attempt(() => setDailyDone(task.id, !task.doneToday))}
                   className={`grid size-5 shrink-0 place-items-center rounded-md border ${
                     task.doneToday
@@ -161,7 +152,7 @@ export default function DailyPage() {
                   <button
                     type="button"
                     aria-label={`Run ${task.name} now`}
-                    title={task.requests.length && !task.autoSend ? "Send requests" : "Run now"}
+                    data-tooltip={task.requests.length ? "Send requests now" : "Show reminder now"}
                     disabled={running !== null}
                     className={`${iconButtonClass} disabled:opacity-40`}
                     onClick={() => run(task)}
@@ -171,7 +162,7 @@ export default function DailyPage() {
                   <button
                     type="button"
                     aria-label={`Edit ${task.name}`}
-                    title="Edit"
+                    data-tooltip="Edit"
                     className={iconButtonClass}
                     onClick={() => setDialog({ task })}
                   >
@@ -180,6 +171,7 @@ export default function DailyPage() {
                 </div>
                 <Switch
                   label={`${task.name} on`}
+                  tooltip={task.enabled ? "Turn off" : "Turn on"}
                   checked={task.enabled}
                   onChange={(enabled) => attempt(() => setDailyEnabled(task.id, enabled))}
                 />

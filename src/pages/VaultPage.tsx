@@ -9,6 +9,8 @@ import { showError } from "../lib/toast";
 import {
   copyCredential,
   deleteCredential,
+  describeExpiry,
+  expiresSoon,
   getCredential,
   listCredentials,
   SECRET_LABEL,
@@ -146,7 +148,7 @@ export default function VaultPage() {
                       <button
                         type="button"
                         aria-label="Delete unreadable credential"
-                        title="Delete"
+                        data-tooltip="Delete"
                         className={iconButtonClass}
                         onClick={() => remove(item.id)}
                       >
@@ -162,13 +164,24 @@ export default function VaultPage() {
                           {[item.username, item.url].filter(Boolean).join(", ") ||
                             SECRET_LABEL[item.kind]}
                         </p>
+                        {item.kind === "cookies" && (
+                          <p
+                            className={`text-sm ${
+                              item.expires !== null && expiresSoon(item.expires)
+                                ? "text-work-text"
+                                : "text-muted"
+                            }`}
+                          >
+                            {describeExpiry(item.expires)}
+                          </p>
+                        )}
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
                         {USERNAME_LABEL[item.kind] && item.username && (
                           <button
                             type="button"
                             aria-label={`Copy ${inSentence(USERNAME_LABEL[item.kind])} for ${item.name}`}
-                            title={`Copy ${inSentence(USERNAME_LABEL[item.kind])}`}
+                            data-tooltip={`Copy ${inSentence(USERNAME_LABEL[item.kind])}`}
                             className={iconButtonClass}
                             onClick={() => copy(item.id, "username", USERNAME_LABEL[item.kind])}
                           >
@@ -178,7 +191,7 @@ export default function VaultPage() {
                         <button
                           type="button"
                           aria-label={`Copy ${inSentence(SECRET_LABEL[item.kind])} for ${item.name}`}
-                          title={`Copy ${inSentence(SECRET_LABEL[item.kind])}`}
+                          data-tooltip={`Copy ${inSentence(SECRET_LABEL[item.kind])}`}
                           className={iconButtonClass}
                           onClick={() => copy(item.id, "secret", SECRET_LABEL[item.kind])}
                         >
@@ -187,7 +200,7 @@ export default function VaultPage() {
                         <button
                           type="button"
                           aria-label={`Edit ${item.name}`}
-                          title="Edit"
+                          data-tooltip="Edit"
                           className={iconButtonClass}
                           onClick={() => edit(item.id)}
                         >

@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 
 export type CredentialKind = "login" | "secret" | "client" | "cookies";
 
@@ -13,6 +14,8 @@ export interface Credential {
   notes: string;
   /** The cookies to keep after signing in, separated by commas. Empty for all of them. */
   cookieNames: string;
+  /** Unix seconds when the cookies expire, or null if that isn't known. Only for cookies. */
+  expires: number | null;
 }
 
 export interface Cookies {
@@ -27,6 +30,20 @@ export type CredentialSummary =
   | ({ status: "readable"; id: string } & Omit<Credential, "secret" | "notes" | "cookieNames">)
   /** Encrypted with a key this PC doesn't have. */
   | { status: "unreadable"; id: string };
+
+/** How long before cookies expire it is time to replace them. */
+const EXPIRY_NOTICE_SECONDS = 3 * 24 * 60 * 60;
+
+/** Also true for cookies that have expired already. */
+export const expiresSoon = (expires: number) =>
+  expires - Date.now() / 1000 < EXPIRY_NOTICE_SECONDS;
+
+export function describeExpiry(expires: number | null) {
+  if (expires === null) return "Expiry date unknown";
+  const date = new Date(expires * 1000);
+  const when = date.toLocaleDateString(undefined, { dateStyle: "medium" });
+  return `${date.getTime() <= Date.now() ? "Expired" : "Expires"} on ${when}`;
+}
 
 /** Field labels. Empty for secrets and cookies, which have no username field. */
 export const USERNAME_LABEL: Record<CredentialKind, string> = {
@@ -56,3 +73,5 @@ export const copyCredential = (id: string, field: "username" | "secret") =>
 export const signIn = (url: string, names: string) => invoke<Cookies>("sign_in", { url, names });
 /** Signs the sign-in window out of every website. Cookies in the vault stay. */
 export const clearSignIns = () => invoke<void>("clear_sign_ins");
+/** Called when a credential was saved or deleted. */
+export const onVaultChanged = (handler: () => void) => listen("vault-changed", handler);

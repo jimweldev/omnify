@@ -127,7 +127,7 @@ const RequestFields = withForm({
           <button
             type="button"
             aria-label={`Remove request ${number}`}
-            title="Remove"
+            data-tooltip="Remove"
             className={`-mr-2 ${iconButtonClass}`}
             onClick={onRemove}
           >

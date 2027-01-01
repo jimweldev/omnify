@@ -1,16 +1,19 @@
 interface Props {
   label: string;
+  /** For a switch without visible text next to it. */
+  tooltip?: string;
   checked: boolean;
   disabled?: boolean;
   onChange: (checked: boolean) => void;
 }
 
-export default function Switch({ label, checked, disabled, onChange }: Props) {
+export default function Switch({ label, tooltip, checked, disabled, onChange }: Props) {
   return (
     <button
       type="button"
       role="switch"
       aria-label={label}
+      data-tooltip={tooltip}
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}

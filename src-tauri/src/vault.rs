@@ -13,12 +13,14 @@ use chacha20poly1305::{
 };
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
-use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use zeroize::Zeroizing;
 
 use crate::{request::Login, settings::SettingsState};
 
+/// Tells the page that a credential was saved or deleted.
+const CHANGED_EVENT: &str = "vault-changed";
 const KEY_LEN: usize = 32;
 const NONCE_LEN: usize = 24;
 const KEY_USER: &str = "vault-key";
@@ -54,6 +56,9 @@ pub struct Credential {
     /// The cookies to keep after signing in. Empty for all of them.
     #[serde(default, rename = "cookieNames")]
     cookie_names: String,
+    /// Unix seconds when the cookies expire, if the website said so when signing in.
+    #[serde(default)]
+    expires: Option<i64>,
 }
 
 /// What the list shows. The secret stays in Rust until it is asked for.
@@ -66,6 +71,7 @@ pub enum Summary {
         name: String,
         username: String,
         url: String,
+        expires: Option<i64>,
     },
     Unreadable {
         id: String,
@@ -127,7 +133,9 @@ pub async fn vault_save(
     id: Option<String>,
     credential: Credential,
 ) -> Result<(), String> {
-    save(&state.pool, &load_or_create_key(&app)?, id, credential).await
+    save(&state.pool, &load_or_create_key(&app)?, id, credential).await?;
+    let _ = app.emit(CHANGED_EVENT, ());
+    Ok(())
 }
 
 /// Returns false if the user cancelled.
@@ -150,6 +158,7 @@ pub async fn vault_delete(
         .blocking_show();
     if confirmed {
         delete(&state.pool, &id).await?;
+        let _ = window.app_handle().emit(CHANGED_EVENT, ());
     }
     Ok(confirmed)
 }
@@ -280,6 +289,7 @@ async fn list(pool: &SqlitePool, key: Option<&VaultKey>) -> Result<Vec<Summary>,
                 name: credential.name,
                 username: credential.username,
                 url: credential.url,
+                expires: credential.expires,
             },
             None => Summary::Unreadable { id },
         })
@@ -329,6 +339,9 @@ async fn save(
         }
         _ => {}
     }
+    if credential.kind != Kind::Cookies {
+        credential.expires = None;
+    }
 
     let id = match id {
         Some(id) => id,
@@ -374,6 +387,7 @@ mod tests {
             url: "https://example.com".into(),
             notes: "private note".into(),
             cookie_names: String::new(),
+            expires: None,
         }
     }
 
@@ -467,6 +481,25 @@ mod tests {
         assert_eq!(serde_json::to_string(&Kind::Secret).unwrap(), r#""secret""#);
         let old = r#"{"kind":"secret","name":"","username":"","secret":"","url":"","notes":""}"#;
         assert!(serde_json::from_str::<Credential>(old).is_ok());
+    }
+
+    #[test]
+    fn only_cookies_keep_an_expiry_date() {
+        tauri::async_runtime::block_on(async {
+            let key = Zeroizing::new(random().unwrap());
+            for (kind, kept) in [(Kind::Cookies, Some(5)), (Kind::Login, None)] {
+                let pool = pool().await;
+                let mut dated = credential("Site");
+                dated.kind = kind;
+                dated.expires = Some(5);
+                save(&pool, &key, None, dated).await.unwrap();
+                let items = list(&pool, Some(&key)).await.unwrap();
+                let [Summary::Readable { expires, .. }] = items[..] else {
+                    panic!("unexpected list: {items:?}");
+                };
+                assert_eq!(expires, kept);
+            }
+        });
     }
 
     #[test]

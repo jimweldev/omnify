@@ -56,6 +56,9 @@ struct LastRun {
     at: i64,
     status: RunStatus,
     message: String,
+    /// Whether the user has dealt with this failure, so it is no longer an action item.
+    #[serde(default)]
+    dismissed: bool,
 }
 
 /// For tasks saved before the setting existed.
@@ -196,11 +199,14 @@ pub async fn daily_save(
         None => BTreeMap::new(),
     };
     let vault = resolve(&app, &draft.requests, known).await?;
-    save(&state.pool, id, draft, vault, Local::now().timestamp()).await
+    save(&state.pool, id, draft, vault, Local::now().timestamp()).await?;
+    let _ = app.emit(CHANGED_EVENT, ());
+    Ok(())
 }
 
 #[tauri::command]
 pub async fn daily_set_enabled(
+    app: AppHandle,
     state: State<'_, SettingsState>,
     id: String,
     enabled: bool,
@@ -212,12 +218,14 @@ pub async fn daily_set_enabled(
         .bind(id)
         .execute(&state.pool)
         .await
-        .map(|_| ())
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    let _ = app.emit(CHANGED_EVENT, ());
+    Ok(())
 }
 
 #[tauri::command]
 pub async fn daily_set_done(
+    app: AppHandle,
     state: State<'_, SettingsState>,
     id: String,
     done: bool,
@@ -227,25 +235,46 @@ pub async fn daily_set_done(
     sqlx::query("UPDATE daily_tasks SET done_on = ?, checked_until = ? WHERE id = ?")
         .bind(done.then(|| now.date_naive().to_string()))
         .bind(now.timestamp())
-        .bind(id)
+        .bind(&id)
         .execute(&state.pool)
         .await
-        .map(|_| ())
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    if done {
+        dismiss(&state.pool, &id).await?;
+    }
+    let _ = app.emit(CHANGED_EVENT, ());
+    Ok(())
+}
+
+/// Takes the task's last failure off the action items. The next one is listed again.
+#[tauri::command]
+pub async fn daily_dismiss(
+    app: AppHandle,
+    state: State<'_, SettingsState>,
+    id: String,
+) -> Result<(), String> {
+    dismiss(&state.pool, &id).await?;
+    let _ = app.emit(CHANGED_EVENT, ());
+    Ok(())
 }
 
 #[tauri::command]
-pub async fn daily_delete(state: State<'_, SettingsState>, id: String) -> Result<(), String> {
+pub async fn daily_delete(
+    app: AppHandle,
+    state: State<'_, SettingsState>,
+    id: String,
+) -> Result<(), String> {
     sqlx::query("DELETE FROM daily_tasks WHERE id = ?")
         .bind(id)
         .execute(&state.pool)
         .await
-        .map(|_| ())
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    let _ = app.emit(CHANGED_EVENT, ());
+    Ok(())
 }
 
-/// Does what the alarm does. Also sends requests that aren't sent automatically, without
-/// a reminder. Returns how each request went.
+/// Sends the requests now and returns how each one went, which the page shows. Without
+/// requests, shows the reminder the way the alarm does.
 #[tauri::command]
 pub async fn daily_run_now(
     app: AppHandle,
@@ -253,7 +282,7 @@ pub async fn daily_run_now(
     id: String,
 ) -> Result<Vec<Reply>, String> {
     let task = find(&state.pool, &id).await?;
-    if task.sends_automatically() || task.action.requests.is_empty() {
+    if task.action.requests.is_empty() {
         remind(&app, &task);
     }
     let replies = send(&app, &task).await;
@@ -316,6 +345,7 @@ async fn check(app: &AppHandle, now: DateTime<Local>) -> Result<(), String> {
             at: alarm.timestamp(),
             status: RunStatus::Missed,
             message: message.into(),
+            dismissed: false,
         };
         if due == Due::Missed {
             let missed = missed("Omnify wasn't running, or the PC was asleep");
@@ -333,6 +363,7 @@ async fn check(app: &AppHandle, now: DateTime<Local>) -> Result<(), String> {
                 at: now.timestamp(),
                 status: RunStatus::Ok,
                 message: summarize(&[]),
+                dismissed: false,
             };
             record(app, &task.id, &reminded).await;
             continue;
@@ -411,6 +442,7 @@ async fn finish(app: &AppHandle, task: &DailyTask, day: NaiveDate, replies: &[Re
             RunStatus::Failed
         },
         message: summarize(replies),
+        dismissed: false,
     };
     record(app, &task.id, &last_run).await;
 }
@@ -423,6 +455,19 @@ async fn mark_done(pool: &SqlitePool, id: &str, day: NaiveDate) -> Result<(), St
         .await
         .map(|_| ())
         .map_err(|error| error.to_string())
+}
+
+async fn dismiss(pool: &SqlitePool, id: &str) -> Result<(), String> {
+    // Stays empty for a task that has never run.
+    sqlx::query(
+        "UPDATE daily_tasks SET last_run = json_set(last_run, '$.dismissed', json('true'))
+         WHERE id = ?",
+    )
+    .bind(id)
+    .execute(pool)
+    .await
+    .map(|_| ())
+    .map_err(|error| error.to_string())
 }
 
 /// One line about the last request that was sent.
@@ -760,6 +805,21 @@ mod tests {
                 mark_done(&pool, &tasks[1].id, day).await.unwrap();
                 let tasks = list(&pool).await.unwrap();
                 assert_eq!((tasks[0].done_today, tasks[1].done_today), (false, done));
+            }
+
+            let id = &tasks[1].id;
+            dismiss(&pool, id).await.unwrap();
+            assert!(find(&pool, id).await.unwrap().last_run.is_none());
+            sqlx::query("UPDATE daily_tasks SET last_run = ? WHERE id = ?")
+                .bind(r#"{"at":1,"status":"failed","message":"saved by an older version"}"#)
+                .bind(id)
+                .execute(&pool)
+                .await
+                .unwrap();
+            for dismissed in [false, true] {
+                let run = find(&pool, id).await.unwrap().last_run.unwrap();
+                assert_eq!((run.status, run.dismissed), (RunStatus::Failed, dismissed));
+                dismiss(&pool, id).await.unwrap();
             }
         });
     }

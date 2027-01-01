@@ -78,6 +78,7 @@ pub fn run() {
             backup::backup_database,
             backup::restore_database,
             daily::daily_delete,
+            daily::daily_dismiss,
             daily::daily_list,
             daily::daily_run_now,
             daily::daily_save,

@@ -33,12 +33,16 @@ export interface DailyDraft {
 export interface DailyTask extends DailyDraft {
   id: string;
   enabled: boolean;
+  /** The id of each vault credential the requests use, by name. */
+  vault: Record<string, string>;
   doneToday: boolean;
   lastRun: {
     /** Unix seconds. */
     at: number;
     status: "ok" | "failed" | "missed";
     message: string;
+    /** Whether the user is done with this failure. */
+    dismissed: boolean;
   } | null;
 }
 
@@ -82,6 +86,16 @@ export function formatTime(time: string) {
   });
 }
 
+const STATUS_LABEL = { ok: "Last run", failed: "Failed", missed: "Missed" };
+
+export function describeLastRun({ at, status, message }: NonNullable<DailyTask["lastRun"]>) {
+  const when = new Date(at * 1000).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  return `${STATUS_LABEL[status]} ${when}: ${message}`;
+}
+
 export const listDaily = () => invoke<DailyTask[]>("daily_list");
 export const saveDaily = (id: string | null, draft: DailyDraft) =>
   invoke<void>("daily_save", { id, draft });
@@ -89,11 +103,13 @@ export const setDailyEnabled = (id: string, enabled: boolean) =>
   invoke<void>("daily_set_enabled", { id, enabled });
 export const setDailyDone = (id: string, done: boolean) =>
   invoke<void>("daily_set_done", { id, done });
+/** Takes the last failure off the action items. */
+export const dismissDaily = (id: string) => invoke<void>("daily_dismiss", { id });
 export const deleteDaily = (id: string) => invoke<void>("daily_delete", { id });
 /** Sends the requests, also those that aren't sent automatically. Resolves to how each request went. */
 export const runDailyNow = (id: string) => invoke<Reply[]>("daily_run_now", { id });
 /** Sends requests that aren't saved yet. `id` is the task being edited. */
 export const testRequests = (id: string | null, requests: ApiRequest[]) =>
   invoke<Reply[]>("daily_test", { id, requests });
-/** Called when a task has run, and when a new day starts. */
+/** Called when a task has run or was changed, and when a new day starts. */
 export const onDailyChanged = (handler: () => void) => listen("daily-changed", handler);

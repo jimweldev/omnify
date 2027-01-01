@@ -17,7 +17,7 @@ function WindowButton({ label, onClick, danger, children }: WindowButtonProps) {
     <button
       type="button"
       aria-label={label}
-      title={label}
+      data-tooltip={label}
       onClick={() => onClick().catch(console.error)}
       className={`grid w-12 place-items-center -outline-offset-2 ${
         danger ? "hover:bg-[#c42b1c] hover:text-white" : "hover:bg-hover"

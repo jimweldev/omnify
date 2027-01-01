@@ -197,7 +197,7 @@ export default function DailyDialog({ task, onDone, onClose }: Props) {
                         type="button"
                         aria-label={day}
                         aria-pressed={!!(state.value & bit)}
-                        title={day}
+                        data-tooltip={day}
                         onClick={() => handleChange(state.value ^ bit)}
                         className={`h-9 flex-1 rounded-lg border text-sm font-medium ${
                           state.value & bit
@@ -275,7 +275,8 @@ export default function DailyDialog({ task, onDone, onClose }: Props) {
               {requests.length > 0 && (
                 <button
                   type="button"
-                  title="Sends the requests now and shows the responses"
+                  aria-description="Sends the requests now and shows the responses"
+                  data-tooltip="Sends the requests now and shows the responses"
                   className={buttonClass}
                   disabled={busy}
                   onClick={handleTest}
