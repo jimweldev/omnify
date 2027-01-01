@@ -42,7 +42,7 @@ export default function FocusDialog({ people, onSave, onClose }: Props) {
         <div className="px-6 pb-5">
           <p className="mb-4 text-sm text-muted">
             The tree starts with them and their parents, partners and children. You can extend it
-            from there, such as to their siblings.
+            from there. Siblings open from their parents.
           </p>
           {people.length >= SEARCH_FROM && (
             <div

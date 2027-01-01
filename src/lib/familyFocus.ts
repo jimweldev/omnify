@@ -4,15 +4,22 @@ import { relativesOf, type Person } from "./family";
 type Close = Map<string, Set<string>>;
 
 /**
- * Parents, partners, children and siblings, and the other parents of the children, so a child
- * never appears without them.
+ * Parents, partners and children, and the other parents of the children, so a child never appears
+ * without them. Siblings appear by extending a parent, unless those are all in the trash.
  */
 export function closeRelatives(people: Person[]): Close {
   return new Map(
     people.map((person) => {
       const { parents, partners, children, siblings } = relativesOf(people, person);
       const close = new Set(
-        [...parents, ...partners, ...children, ...siblings].map((other) => other.person.id),
+        [
+          ...parents,
+          ...partners,
+          ...children,
+          ...siblings.filter(({ person: sibling }) =>
+            parents.every((parent) => sibling.parents.every(({ id }) => id !== parent.person.id)),
+          ),
+        ].map((other) => other.person.id),
       );
       for (const { person: child } of children) {
         for (const parent of relativesOf(people, child).parents) close.add(parent.person.id);
@@ -41,19 +48,10 @@ function findPath(from: Iterable<string>, to: string, next: (id: string) => Iter
   return path;
 }
 
-/**
- * The focus members, their close relatives, and the people who connect them. Their brothers and
- * sisters are left out, since those can be many.
- */
+/** The focus members, their close relatives, and the people who connect them. */
 function startingPeople(people: Person[], close: Close) {
-  const members = people.filter((person) => person.focus);
-  const focus = members.map(({ id }) => id);
-  const shown = new Set(
-    members.flatMap((person) => {
-      const siblings = new Set(relativesOf(people, person).siblings.map((other) => other.person.id));
-      return [person.id, ...[...(close.get(person.id) ?? [])].filter((id) => !siblings.has(id))];
-    }),
-  );
+  const focus = people.filter((person) => person.focus).map(({ id }) => id);
+  const shown = new Set(focus.flatMap((id) => [id, ...(close.get(id) ?? [])]));
   if (focus.length < 2) return shown;
 
   // Only relations with a line in the tree. Siblings are connected by their parents.
