@@ -37,10 +37,12 @@ pub enum Kind {
     Secret,
     /// A client ID and client secret.
     Client,
+    /// Cookies of a website, as sent in a `Cookie` header.
+    Cookies,
 }
 
-/// `username` holds the client ID for clients and is empty for single secrets.
-/// `secret` is the password, secret or client secret.
+/// `username` holds the client ID for clients and is empty for secrets and cookies.
+/// `secret` is the password, secret, client secret or cookies.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Credential {
     kind: Kind,
@@ -49,6 +51,9 @@ pub struct Credential {
     secret: String,
     url: String,
     notes: String,
+    /// The cookies to keep after signing in. Empty for all of them.
+    #[serde(default, rename = "cookieNames")]
+    cookie_names: String,
 }
 
 /// What the list shows. The secret stays in Rust until it is asked for.
@@ -313,11 +318,12 @@ async fn save(
             Kind::Login => "Enter a password",
             Kind::Secret => "Enter a secret",
             Kind::Client => "Enter a client secret",
+            Kind::Cookies => "Sign in to get the cookies, or paste them",
         }
         .into());
     }
     match credential.kind {
-        Kind::Secret => credential.username.clear(),
+        Kind::Secret | Kind::Cookies => credential.username.clear(),
         Kind::Client if credential.username.trim().is_empty() => {
             return Err("Enter a client ID".into());
         }
@@ -367,6 +373,7 @@ mod tests {
             secret: "correct horse battery".into(),
             url: "https://example.com".into(),
             notes: "private note".into(),
+            cookie_names: String::new(),
         }
     }
 
@@ -458,6 +465,8 @@ mod tests {
             Kind::Secret
         );
         assert_eq!(serde_json::to_string(&Kind::Secret).unwrap(), r#""secret""#);
+        let old = r#"{"kind":"secret","name":"","username":"","secret":"","url":"","notes":""}"#;
+        assert!(serde_json::from_str::<Credential>(old).is_ok());
     }
 
     #[test]

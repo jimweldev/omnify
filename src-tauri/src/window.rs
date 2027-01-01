@@ -5,6 +5,9 @@ use std::{
 
 use tauri::{AppHandle, Manager, Runtime, Window, WindowEvent};
 
+/// The label of Omnify's own window.
+pub const MAIN: &str = "main";
+
 /// Passed by the startup entry so Omnify starts in the tray without a window.
 pub const AUTOSTART_ARG: &str = "--autostart";
 
@@ -15,7 +18,7 @@ const SHOW_ON_START_FILE: &str = "show-on-start";
 pub struct MaximizeOnFirstShow(pub AtomicBool);
 
 pub fn show<R: Runtime>(app: &AppHandle<R>) {
-    if let Some(window) = app.get_webview_window("main") {
+    if let Some(window) = app.get_webview_window(MAIN) {
         if app
             .try_state::<MaximizeOnFirstShow>()
             .is_some_and(|maximize| maximize.0.swap(false, Ordering::Relaxed))
@@ -28,9 +31,11 @@ pub fn show<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// Closing the window only hides it; Omnify keeps running in the tray.
+/// Closing the main window only hides it; Omnify keeps running in the tray.
 pub fn hide_on_close(window: &Window, event: &WindowEvent) {
-    if let WindowEvent::CloseRequested { api, .. } = event {
+    if window.label() == MAIN
+        && let WindowEvent::CloseRequested { api, .. } = event
+    {
         api.prevent_close();
         let _ = window.hide();
     }

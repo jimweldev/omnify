@@ -5,11 +5,12 @@ mod db;
 mod pomodoro;
 mod request;
 mod settings;
+mod sign_in;
 mod tray;
 mod vault;
 mod window;
 
-use tauri::Manager;
+use tauri::{Manager, ipc::Invoke};
 use tauri_plugin_global_shortcut::ShortcutState;
 
 /// Gives debug builds (`tauri dev`) their own identifier. The app data folder and
@@ -21,6 +22,20 @@ fn separate_dev_from_prod(config: &mut tauri::Config) {
         for window in &mut config.app.windows {
             window.title.push_str(" (Dev)");
         }
+    }
+}
+
+/// The sign-in window shows websites, which must never reach Omnify's commands. Tauri
+/// already refuses other origins; this also refuses the window itself.
+fn only_from_main(
+    handler: impl Fn(Invoke) -> bool + Send + Sync + 'static,
+) -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
+    move |invoke| {
+        if invoke.message.webview_ref().label() == window::MAIN {
+            return handler(invoke);
+        }
+        invoke.resolver.reject("not allowed");
+        true
     }
 }
 
@@ -59,7 +74,7 @@ pub fn run() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(only_from_main(tauri::generate_handler![
             backup::backup_database,
             backup::restore_database,
             daily::daily_delete,
@@ -76,13 +91,15 @@ pub fn run() {
             settings::set_shortcut,
             settings::set_start_maximized,
             settings::set_theme,
+            sign_in::clear_sign_ins,
+            sign_in::sign_in,
             vault::vault_copy,
             vault::vault_delete,
             vault::vault_get,
             vault::vault_list,
             vault::vault_save,
             window::set_show_on_next_start,
-        ])
+        ]))
         .on_window_event(window::hide_on_close)
         .setup(|app| {
             let app = app.handle();

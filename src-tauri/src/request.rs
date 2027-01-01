@@ -122,7 +122,7 @@ impl<'a> Source<'a> {
             let (name, part) = rest.rsplit_once('.').ok_or_else(unknown)?;
             let part = match part {
                 "username" | "client_id" => LoginPart::Username,
-                "password" | "secret" | "client_secret" => LoginPart::Secret,
+                "password" | "secret" | "client_secret" | "cookies" => LoginPart::Secret,
                 "basic" => LoginPart::Basic,
                 _ => return Err(unknown()),
             };

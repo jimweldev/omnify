@@ -21,10 +21,27 @@ const VAULT_FIELDS: Record<CredentialKind, string[]> = {
   login: ["username", "password"],
   secret: ["secret"],
   client: ["client_id", "client_secret"],
+  cookies: ["cookies"],
 };
 
 const vaultValue = (name: string, field: string) => `{{vault.${name}.${field}}}`;
 const responseValue = (number: number, field: string) => `{{request${number}.${field}}}`;
+
+function signInHeader(name: string, kind: CredentialKind): InsertOption {
+  if (kind === "cookies") {
+    return { label: `Cookies: ${name}`, text: `Cookie: ${vaultValue(name, "cookies")}` };
+  }
+  if (kind === "secret") {
+    return {
+      label: `Bearer token: ${name}`,
+      text: `Authorization: Bearer ${vaultValue(name, "secret")}`,
+    };
+  }
+  return {
+    label: `Basic sign-in: ${name}`,
+    text: `Authorization: Basic ${vaultValue(name, "basic")}`,
+  };
+}
 
 /** The response field that most likely holds the token. */
 const tokenField = (fields: string[]) =>
@@ -55,19 +72,7 @@ export function insertGroups(
           text: `Authorization: Bearer ${responseValue(index + 1, tokenField(fields))}`,
           ownLine: true,
         })),
-        ...usable.map(({ name, kind }) =>
-          kind === "secret"
-            ? {
-                label: `Bearer token: ${name}`,
-                text: `Authorization: Bearer ${vaultValue(name, "secret")}`,
-                ownLine: true,
-              }
-            : {
-                label: `Basic sign-in: ${name}`,
-                text: `Authorization: Basic ${vaultValue(name, "basic")}`,
-                ownLine: true,
-              },
-        ),
+        ...usable.map(({ name, kind }) => ({ ...signInHeader(name, kind), ownLine: true })),
       ],
     });
   }
@@ -75,7 +80,7 @@ export function insertGroups(
     groups.push({
       label: "JSON payload",
       options: usable
-        .filter(({ kind }) => kind !== "secret")
+        .filter(({ kind }) => kind === "login" || kind === "client")
         .map(({ name, kind }) => {
           const fields = VAULT_FIELDS[kind];
           const lines = fields.map((field) => `  "${field}": "${vaultValue(name, field)}"`);
