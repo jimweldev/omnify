@@ -249,13 +249,17 @@ export default function PersonPanel({
             relative(other, kind === "birth" ? "" : PARENT_LABEL[kind]),
           ),
         )}
-        {!!siblings.length && (
+        {parents.some(({ kind }) => kind !== "step") ? (
+          relatives(
+            "Siblings",
+            "sibling",
+            siblings.map(({ person: other, half }) =>
+              relative(other, half ? "Half sibling" : "", false),
+            ),
+          )
+        ) : (
           <Section title="Siblings">
-            <ul className="-mx-2 mt-1">
-              {siblings.map(({ person: other, half }) =>
-                relative(other, half ? "Half sibling" : "", false),
-              )}
-            </ul>
+            <p className="mt-1 text-sm text-muted">Add a parent first.</p>
           </Section>
         )}
 

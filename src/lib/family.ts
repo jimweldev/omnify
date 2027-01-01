@@ -242,33 +242,114 @@ export function isAncestor(people: Person[], ancestorId: string, id: string) {
   return false;
 }
 
-export type Relation = "parent" | "partner" | "child";
+export type Relation = "parent" | "partner" | "child" | "sibling";
+export type ParentLink = Person["parents"][number];
+
+/** Parents by birth or adoption who aren't in the trash. */
+const knownParents = (people: Person[], person: Person) =>
+  relativesOf(people, person).parents.filter(({ kind }) => kind !== "step");
 
 /** The people who can still be added, so nobody becomes their own ancestor. */
 export function candidates(people: Person[], person: Person, relation: Relation) {
-  const { parents, partners, children } = relativesOf(people, person);
-  const taken = new Set([...parents, ...partners, ...children].map((other) => other.person.id));
-  return people.filter(({ id }) => {
+  const { parents, partners, children, siblings } = relativesOf(people, person);
+  const taken = new Set(
+    [...parents, ...partners, ...children, ...(relation === "sibling" ? siblings : [])].map(
+      (other) => other.person.id,
+    ),
+  );
+  return people.filter((other) => {
+    const { id } = other;
     if (id === person.id || taken.has(id)) return false;
     if (relation === "parent") return !isAncestor(people, person.id, id);
     if (relation === "child") return !isAncestor(people, id, person.id);
+    if (relation === "sibling") {
+      return (
+        knownParents(people, other).length < 2 &&
+        !knownParents(people, person).some((parent) => isAncestor(people, id, parent.person.id))
+      );
+    }
     return true;
   });
 }
 
-/** The one who changes when two people become related. */
-export function link(
-  person: Person,
-  other: Person,
-  relation: Relation,
-  { kind, separated }: { kind: ParentKind; separated: boolean },
-): Person {
-  if (relation === "partner") {
-    return { ...person, partners: [...person.partners, { id: other.id, separated }] };
-  }
-  const [child, parent] = relation === "parent" ? [person, other] : [other, person];
-  return { ...child, parents: [...child.parents, { id: parent.id, kind }] };
+/** Everyone who has a child with someone. Step parents don't count. */
+function coParents(people: Person[], person: Person) {
+  const shared = new Set(
+    people
+      .map(closeParents)
+      .filter((ids) => ids.includes(person.id))
+      .flat(),
+  );
+  return people.filter(({ id }) => id !== person.id && shared.has(id));
 }
+
+/**
+ * The only one someone is together with, or without any partners, the only one they have children
+ * with. Undefined if there are none or several.
+ */
+export function likelyPartner(people: Person[], person: Person) {
+  const { partners } = relativesOf(people, person);
+  const likely = partners.length
+    ? partners.filter(({ separated }) => !separated).map((partner) => partner.person)
+    : coParents(people, person);
+  return likely.length === 1 ? likely[0] : undefined;
+}
+
+/**
+ * Who can be the other parent of a child that is added to someone, partners first.
+ * Nobody if the child, unless it is new, already has another parent.
+ */
+export function otherParents(people: Person[], person: Person, child?: Person) {
+  if (child && relativesOf(people, child).parents.length) return [];
+  const partners = relativesOf(people, person).partners.map((partner) => partner.person);
+  const close = new Set([...partners, ...coParents(people, person)].map(({ id }) => id));
+  const rank = ({ id }: Person) => (close.has(id) ? 0 : 1);
+  return people
+    .filter(
+      ({ id }) =>
+        id !== person.id && id !== child?.id && !(child && isAncestor(people, child.id, id)),
+    )
+    .sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name));
+}
+
+/**
+ * Children who still miss a parent, which can be the one who is being added: the siblings for
+ * a parent, and the children for a partner. `added` is undefined for someone new.
+ */
+export function missingParent(
+  people: Person[],
+  person: Person,
+  relation: Relation,
+  added?: Person,
+) {
+  const { siblings, children } = relativesOf(people, person);
+  const family = relation === "parent" ? siblings : relation === "partner" ? children : [];
+  return family
+    .map((other) => other.person)
+    .filter(
+      (child) =>
+        knownParents(people, child).length < 2 &&
+        child.id !== added?.id &&
+        !(
+          added &&
+          (child.parents.some(({ id }) => id === added.id) ||
+            isAncestor(people, child.id, added.id))
+        ),
+    );
+}
+
+export const addParents = (child: Person, parents: ParentLink[]): Person => ({
+  ...child,
+  parents: [
+    ...child.parents,
+    ...parents.filter(({ id }) => child.parents.every((parent) => parent.id !== id)),
+  ],
+});
+
+export const addPartner = (person: Person, id: string, separated: boolean): Person => ({
+  ...person,
+  partners: [...person.partners, { id, separated }],
+});
 
 /** Everyone who changes when two people are no longer related. */
 export function unlink(a: Person, b: Person): Person[] {

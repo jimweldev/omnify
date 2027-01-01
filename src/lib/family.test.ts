@@ -1,10 +1,14 @@
 import { expect, test } from "vitest";
 import {
+  addParents,
+  addPartner,
   candidates,
   describeAge,
   EMPTY_PERSON,
   isBefore,
-  link,
+  likelyPartner,
+  missingParent,
+  otherParents,
   relativesOf,
   unlink,
   upcomingBirthdays,
@@ -91,13 +95,52 @@ test("never offers someone who would become their own ancestor", () => {
 
 test("adds and removes relatives", () => {
   const [a, b] = [person("a"), person("b")];
-  const options = { kind: "step", separated: true } as const;
-  const related = link(a, b, "child", options);
-  expect(related).toMatchObject({ id: "b", parents: [{ id: "a", kind: "step" }] });
+  const related = addParents(b, [{ id: "a", kind: "step" }]);
+  expect(related.parents).toEqual([{ id: "a", kind: "step" }]);
+  expect(addParents(related, [{ id: "a", kind: "birth" }])).toEqual(related);
   expect(unlink(a, related)).toEqual([b]);
-  const couple = link(a, b, "partner", options);
+  const couple = addPartner(a, "b", true);
   expect(couple.partners).toEqual([{ id: "b", separated: true }]);
   expect(unlink(b, couple)).toEqual([a]);
+});
+
+const member = (id: string) => FAMILY.find((other) => other.id === id) as Person;
+const ids = (people: Person[]) => people.map(({ id }) => id);
+
+test("suggests the other parent", () => {
+  expect(likelyPartner(FAMILY, member("dad"))?.id).toBe("mom");
+  expect(likelyPartner(FAMILY, member("aunt"))).toBeUndefined();
+  // Only known from their child.
+  expect(likelyPartner(FAMILY, member("ex"))?.id).toBe("mom");
+  const separated = [addPartner(person("a"), "b", true), person("b")];
+  expect(likelyPartner(separated, separated[1])).toBeUndefined();
+
+  expect(ids(otherParents(FAMILY, member("mom")))[0]).toBe("dad");
+  expect(ids(otherParents(FAMILY, member("mom")))).not.toContain("mom");
+  expect(otherParents(FAMILY, member("aunt"), member("me"))).toEqual([]);
+  // Her own descendants can't be her parents.
+  const offered = ids(otherParents(FAMILY, member("ex"), member("lola")));
+  expect(offered).toContain("mom");
+  for (const id of ["lola", "dad", "me", "cousin"]) expect(offered).not.toContain(id);
+});
+
+test("offers siblings who can share the parents", () => {
+  expect(ids(candidates(FAMILY, member("me"), "sibling"))).toEqual(["ex", "cousin"]);
+});
+
+test("finds children who still miss a parent", () => {
+  const people = [
+    person("mom"),
+    child("me", "mom"),
+    child("sis", "mom"),
+    child("bro", "mom", "ex"),
+    person("ex"),
+  ];
+  const [mom, me] = people;
+  expect(ids(missingParent(people, me, "parent"))).toEqual(["sis"]);
+  expect(ids(missingParent(people, mom, "partner"))).toEqual(["me", "sis"]);
+  expect(ids(missingParent(people, mom, "partner", people[2]))).toEqual(["me"]);
+  expect(missingParent(people, mom, "child")).toEqual([]);
 });
 
 /** Checks what must hold for any family. */
