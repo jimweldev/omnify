@@ -41,10 +41,19 @@ function findPath(from: Iterable<string>, to: string, next: (id: string) => Iter
   return path;
 }
 
-/** The focus members, their close relatives, and the people who connect them. */
+/**
+ * The focus members, their close relatives, and the people who connect them. Their brothers and
+ * sisters are left out, since those can be many.
+ */
 function startingPeople(people: Person[], close: Close) {
-  const focus = people.filter((person) => person.focus).map(({ id }) => id);
-  const shown = new Set(focus.flatMap((id) => [id, ...(close.get(id) ?? [])]));
+  const members = people.filter((person) => person.focus);
+  const focus = members.map(({ id }) => id);
+  const shown = new Set(
+    members.flatMap((person) => {
+      const siblings = new Set(relativesOf(people, person).siblings.map((other) => other.person.id));
+      return [person.id, ...[...(close.get(person.id) ?? [])].filter((id) => !siblings.has(id))];
+    }),
+  );
   if (focus.length < 2) return shown;
 
   // Only relations with a line in the tree. Siblings are connected by their parents.

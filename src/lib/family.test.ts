@@ -265,8 +265,10 @@ test("starts with the focus members and their close relatives", () => {
   const people = bigFamily("me");
   const close = closeRelatives(people);
   const { visible, hidden, collapsible } = focusFamily(people, close, []);
-  expect([...visible].sort()).toEqual(["dad", "ex", "kid", "me", "mom", "sister", "spouse"]);
-  expect([...hidden]).toEqual([["dad", 4]]);
+  expect([...visible].sort()).toEqual(["dad", "ex", "kid", "me", "mom", "spouse"]);
+  // The sister is behind all three.
+  expect(hidden).toEqual(new Map([["me", 1], ["dad", 5], ["mom", 1]]));
+  expect(focusFamily(people, close, ["me"]).visible).toContain("sister");
   expect(collapsible.size).toBe(0);
 });
 
@@ -296,7 +298,8 @@ test("extends and collapses the tree", () => {
 test("extends just enough to reach someone", () => {
   const people = bigFamily("me");
   const close = closeRelatives(people);
-  expect(reveal(people, close, [], "sister")).toEqual([]);
+  expect(reveal(people, close, [], "spouse")).toEqual([]);
+  expect(reveal(people, close, [], "sister")).toEqual(["me"]);
   expect(reveal(people, close, [], "wifemom")).toEqual(["dad", "uncle", "wife"]);
   expect(reveal(people, close, [], "stranger")).toBeNull();
   expect(focusFamily(people, close, [], "stranger").visible).toContain("stranger");

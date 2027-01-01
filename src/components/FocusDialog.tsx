@@ -41,8 +41,8 @@ export default function FocusDialog({ people, onSave, onClose }: Props) {
       <form noValidate onSubmit={submitWith(form)}>
         <div className="px-6 pb-5">
           <p className="mb-4 text-sm text-muted">
-            The tree starts with them and their parents, partners, children and siblings. You can
-            extend it from there.
+            The tree starts with them and their parents, partners and children. You can extend it
+            from there, such as to their siblings.
           </p>
           {people.length >= SEARCH_FROM && (
             <div
