@@ -15,7 +15,7 @@ import {
   type Face,
   type Vector,
 } from "../lib/cube";
-import type { Turning } from "./useCubePlayer";
+import type { Turning } from "./useCube";
 
 export const CUBE_COLORS: Record<Face, string> = {
   U: "#ffd21f",
@@ -25,9 +25,8 @@ export const CUBE_COLORS: Record<Face, string> = {
   L: "#d92b2b",
   B: "#1f66d6",
 };
-export const HIDDEN_COLOR = "#747c85";
+const HIDDEN_COLOR = "#747c85";
 
-const TURN_MS = 260;
 const START_VIEW = { x: -27, y: -34 };
 /** How far to drag, in pixels, before it is clear which way. */
 const DRAG_START = 10;
@@ -66,16 +65,15 @@ interface Props {
   cube: Cube;
   turning: Turning | null;
   onTurned: (id: number) => void;
-  /** Left out if the cube can't be turned by hand. */
-  onTurn?: (move: string) => void;
+  onTurn: (move: string) => void;
   /** Whether a sticker has its color, by where it belongs. */
   shows: (sticker: number) => boolean;
-  /** How many times faster than normal. */
-  speed: number;
+  /** How long a quarter turn takes, in milliseconds. */
+  turnMs: number;
 }
 
 /** Drag a sticker to turn its layer, and anything else to look from another side. */
-function Cube3D({ cube, turning, onTurned, onTurn, shows, speed }: Props) {
+function Cube3D({ cube, turning, onTurned, onTurn, shows, turnMs }: Props) {
   const scene = useRef<HTMLDivElement>(null);
   const [view, setView] = useState(START_VIEW);
   const drag = useRef<{ x: number; y: number; place: number | null; looking: boolean } | null>(null);
@@ -92,7 +90,7 @@ function Cube3D({ cube, turning, onTurned, onTurn, shows, speed }: Props) {
     const { axis, layers, amount } = readMove(move);
     const { from, to } = rotationOf(move);
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const duration = still ? 1 : (TURN_MS * (amount === 2 ? 1.4 : 1)) / speed;
+    const duration = still ? 1 : turnMs * (amount === 2 ? 1.4 : 1);
     const animations = [...scene.current.children].flatMap((element, index) =>
       layers.includes(PIECES[index].position[axis])
         ? [
@@ -107,7 +105,7 @@ function Cube3D({ cube, turning, onTurned, onTurn, shows, speed }: Props) {
     animations[0].onfinish = () => finished.current(id);
     // The new colors appear in the same moment as the layers jump back.
     return () => animations.forEach((animation) => animation.cancel());
-    // A new speed counts from the next turn.
+    // Another speed counts from the next turn.
   }, [id, move]);
 
   /** Where a direction points on screen. */
@@ -125,7 +123,7 @@ function Cube3D({ cube, turning, onTurned, onTurn, shows, speed }: Props) {
     if (event.button) return;
     const sticker = (event.target as Element).closest<HTMLElement>("[data-place]");
     event.currentTarget.setPointerCapture(event.pointerId);
-    const place = sticker && onTurn ? Number(sticker.dataset.place) : null;
+    const place = sticker ? Number(sticker.dataset.place) : null;
     drag.current = { x: event.clientX, y: event.clientY, place, looking: place === null };
   }
 
@@ -153,7 +151,7 @@ function Cube3D({ cube, turning, onTurned, onTurn, shows, speed }: Props) {
     };
     const best = ways.reduce((a, b) => (match(b) > match(a) ? b : a));
     drag.current = null;
-    onTurn?.(turnToward(position, normal, best));
+    onTurn(turnToward(position, normal, best));
   }
 
   return (

@@ -1,3 +1,4 @@
+import { Trophy } from "lucide-react";
 import { BOT_GROUPS, findBot, type Bot } from "../lib/chessBots";
 import { PERSONALITIES } from "../lib/chessPersonalities";
 
@@ -20,21 +21,32 @@ export const BotPicture = ({ bot, className = "" }: { bot: string; className?: s
 
 interface Props {
   chosen: string;
+  /** Without color, because they can't play yet. */
+  asleep?: boolean;
+  /** The ids of the bots that lost a game. */
+  defeated: string[];
   onChoose: (bot: Bot) => void;
 }
 
 /** Every bot, from the weakest to the strongest. */
-export default function ChessBots({ chosen, onChoose }: Props) {
+export default function ChessBots({ chosen, asleep = false, defeated, onChoose }: Props) {
   const bot = findBot(chosen);
+  const picture = asleep ? "opacity-55 grayscale" : "";
   return (
     <div>
       {bot && (
         <div className="mb-3 flex min-h-26 items-center gap-3 rounded-lg bg-chrome p-3">
-          <BotPicture bot={bot.id} className="size-14 rounded-lg" />
+          <BotPicture bot={bot.id} className={`size-14 rounded-lg ${picture}`} />
           <div className="min-w-0">
             <p className="font-display text-lg leading-tight font-bold">
               {bot.name} <span className="font-semibold text-muted">{bot.rating}</span>
             </p>
+            {defeated.includes(bot.id) && (
+              <p className="my-0.5 flex items-center gap-1 text-xs font-semibold text-[#f5cf3c]">
+                <Trophy size={13} strokeWidth={2.5} aria-hidden="true" />
+                Defeated
+              </p>
+            )}
             <p className="text-xs font-semibold text-(--play-soft)">{PERSONALITIES[bot.id].style}</p>
             <p className="mt-0.5 text-xs text-muted">{bot.about}</p>
           </div>
@@ -43,7 +55,12 @@ export default function ChessBots({ chosen, onChoose }: Props) {
       <div role="radiogroup" aria-label="Bot" className="space-y-3">
         {BOT_GROUPS.map(({ label, bots }) => (
           <div key={label}>
-            <p className="mb-1.5 text-sm font-semibold">{label}</p>
+            <p className="mb-1.5 flex justify-between text-sm font-semibold">
+              {label}
+              <span className="text-xs text-muted tabular-nums">
+                {bots.filter(({ id }) => defeated.includes(id)).length}/{bots.length} defeated
+              </span>
+            </p>
             <div className="grid grid-cols-5 gap-1.5">
               {bots.map((choice) => (
                 <label
@@ -55,11 +72,19 @@ export default function ChessBots({ chosen, onChoose }: Props) {
                     type="radio"
                     name="chess-bot"
                     className="sr-only"
-                    aria-label={`${choice.name}, ${choice.rating}`}
+                    aria-label={`${choice.name}, ${choice.rating}${defeated.includes(choice.id) ? ", defeated" : ""}`}
                     checked={choice.id === chosen}
                     onChange={() => onChoose(choice)}
                   />
-                  <BotPicture bot={choice.id} className="aspect-square w-full" />
+                  <BotPicture bot={choice.id} className={`aspect-square w-full ${picture}`} />
+                  {defeated.includes(choice.id) && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-0.5 -right-0.5 grid size-4.5 place-items-center rounded-full bg-[#f5cf3c] text-[#262421] shadow-md"
+                    >
+                      <Trophy size={11} strokeWidth={2.75} />
+                    </span>
+                  )}
                   <span className="mt-0.5 block text-[11px] font-semibold text-muted tabular-nums">
                     {choice.rating}
                   </span>

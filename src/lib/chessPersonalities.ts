@@ -324,7 +324,7 @@ export const PERSONALITIES: Record<string, Personality> = {
   stockfish: {
     style: "Merciless",
     taste: {},
-    // Full strength needs no favorites.
+    // An engine needs no favorites.
     openings: [],
     says: {
       hello: ["Evaluation: 0.0. Enjoy it while it lasts.", "I see everything. Begin."],

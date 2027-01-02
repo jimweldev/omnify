@@ -10,6 +10,7 @@ interface Props {
   atTop?: boolean;
   /** Called when Escape is pressed or the area outside is clicked. */
   onClose: () => void;
+  className?: string;
   children: ReactNode;
 }
 
@@ -18,7 +19,7 @@ interface Props {
  * the window could no longer be moved or closed. The element marked `data-autofocus`
  * gets the focus. A dialog taller than the window scrolls with the area around it.
  */
-export default function Dialog({ title, atTop = false, onClose, children }: Props) {
+export default function Dialog({ title, atTop = false, onClose, className = "", children }: Props) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
   // Selecting text and letting go outside the dialog must not close it.
@@ -61,7 +62,7 @@ export default function Dialog({ title, atTop = false, onClose, children }: Prop
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
-          className="w-full max-w-lg rounded-xl border border-line bg-surface shadow-xl"
+          className={`w-full max-w-lg rounded-xl border border-line bg-surface shadow-xl ${className}`}
         >
           <h2 id={titleId} className="px-6 pt-5 pb-4 font-display text-xl font-semibold">
             {title}

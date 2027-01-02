@@ -16,11 +16,11 @@ function dice(seed = 1) {
   };
 }
 
-test("has bots from 250 to 3200, from weak to strong", () => {
+test("has bots from 250 to 2500, from weak to strong", () => {
   const bots = BOT_GROUPS.flatMap(({ bots }) => bots);
   const ratings = bots.map(({ rating }) => rating);
   expect(ratings).toEqual([...ratings].sort((a, b) => a - b));
-  expect([ratings[0], ratings[ratings.length - 1]]).toEqual([250, 3200]);
+  expect([ratings[0], ratings[ratings.length - 1]]).toEqual([250, 2500]);
   expect(new Set(bots.map(({ id }) => id)).size).toBe(bots.length);
 });
 
@@ -33,10 +33,10 @@ test("has a picture of every bot", () => {
 test("limits the engine only as far as it can go", () => {
   expect(searchFor(1000, [], null).elo).toBeNull();
   expect(searchFor(1450, [], null).elo).toBe(1450);
-  expect(searchFor(3200, [], null)).toMatchObject({ elo: null, lines: 1 });
+  expect(searchFor(2500, [], null)).toMatchObject({ elo: 2500, lines: 1 });
   // Hurries when the clock is running out.
-  expect(searchFor(3200, [], 4000).millis).toBe(100);
-  expect(searchFor(3200, [], 0).millis).toBe(20);
+  expect(searchFor(2500, [], 4000).millis).toBe(100);
+  expect(searchFor(2500, [], 0).millis).toBe(20);
 });
 
 test("weaker bots miss the best move more often", () => {

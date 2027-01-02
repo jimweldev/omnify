@@ -8,7 +8,7 @@ export interface Bot {
   about: string;
 }
 
-/** From someone who just learned the rules to as strong as it gets. */
+/** From someone who just learned the rules to a master. */
 export const BOT_GROUPS: { label: string; bots: Bot[] }[] = [
   {
     label: "Beginner",
@@ -49,23 +49,23 @@ export const BOT_GROUPS: { label: string; bots: Bot[] }[] = [
         rating: 1000,
         about: "Plays quiet games on the weekend, without hurry.",
       },
-      { id: "marco", name: "Marco", rating: 1150, about: "Attacks first and thinks later." },
+      { id: "marco", name: "Marco", rating: 1100, about: "Attacks first and thinks later." },
       {
         id: "ines",
         name: "Ines",
-        rating: 1300,
+        rating: 1200,
         about: "Studies every evening and plays by the book.",
       },
       {
         id: "felix",
         name: "Felix",
-        rating: 1450,
+        rating: 1300,
         about: "Plays it cool, with a slip now and then.",
       },
       {
         id: "yuki",
         name: "Yuki",
-        rating: 1600,
+        rating: 1400,
         about: "A regular at the club who waits for the right moment.",
       },
     ],
@@ -76,26 +76,32 @@ export const BOT_GROUPS: { label: string; bots: Bot[] }[] = [
       {
         id: "amara",
         name: "Amara",
-        rating: 1750,
+        rating: 1500,
         about: "Loves the Sicilian and never doubts a move.",
       },
       {
         id: "viktor",
         name: "Viktor",
-        rating: 1900,
+        rating: 1700,
         about: "Says little and punishes every mistake.",
       },
       {
         id: "sofia",
         name: "Sofia",
-        rating: 2050,
+        rating: 1800,
         about: "Looks for the beautiful move, and often finds it.",
       },
       {
         id: "idris",
         name: "Idris",
-        rating: 2200,
+        rating: 2000,
         about: "Has seen every kind of game, and learned from them.",
+      },
+      {
+        id: "greta",
+        name: "Greta",
+        rating: 2100,
+        about: "Solid, down to earth, and hard to beat.",
       },
     ],
   },
@@ -103,31 +109,25 @@ export const BOT_GROUPS: { label: string; bots: Bot[] }[] = [
     label: "Master",
     bots: [
       {
-        id: "greta",
-        name: "Greta",
-        rating: 2350,
-        about: "Solid, down to earth, and hard to beat.",
-      },
-      {
         id: "ravi",
         name: "Ravi",
-        rating: 2500,
+        rating: 2200,
         about: "Loves wild positions and calculates all of them.",
       },
-      { id: "helena", name: "Helena", rating: 2650, about: "Wins with quiet, graceful moves." },
-      { id: "magnar", name: "Magnar", rating: 2800, about: "Presses until something breaks." },
-    ],
-  },
-  {
-    label: "Engine",
-    bots: [
+      { id: "helena", name: "Helena", rating: 2250, about: "Wins with quiet, graceful moves." },
+      { id: "magnar", name: "Magnar", rating: 2300, about: "Presses until something breaks." },
       {
         id: "atlas",
         name: "Atlas",
-        rating: 3000,
-        about: "Stronger than any person, and aware of it.",
+        rating: 2450,
+        about: "Counts everything, and trusts only the numbers.",
       },
-      { id: "stockfish", name: "Stockfish", rating: 3200, about: "Full strength, without mercy." },
+      {
+        id: "stockfish",
+        name: "Stockfish",
+        rating: 2500,
+        about: "The engine itself. It holds back, but shows no mercy.",
+      },
     ],
   },
 ];
@@ -138,8 +138,6 @@ export const findBot = (id: string) => BOTS.find((bot) => bot.id === id);
 
 /** Stockfish can't limit itself to less than this. */
 const LOWEST_ELO = 1320;
-/** From here on it plays as well as it can. */
-const FULL_STRENGTH = 3200;
 /** From here on a bot sees the answer to its move. */
 const DEEPER = 1000;
 const EVERY_MOVE = 256;
@@ -178,7 +176,7 @@ export function searchFor(rating: number, moves: string[], left: number | null):
   return {
     moves,
     lines: 1,
-    elo: rating < FULL_STRENGTH ? Math.min(rating, 3190) : null,
+    elo: rating,
     depth: 30,
     millis: Math.round(left === null ? millis : Math.max(20, Math.min(millis, left / 40))),
   };

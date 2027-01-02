@@ -3,7 +3,6 @@ import {
   ArrowUpDown,
   Copy,
   Flag,
-  Grid3x3,
   Handshake,
   Lightbulb,
   ListOrdered,
@@ -23,7 +22,6 @@ import { iconButtonClass } from "../components/buttons";
 import { playButtonClass, roomButtonClass } from "../components/chessButtons";
 import ChessBoard, { type Ending } from "../components/ChessBoard";
 import ChessEnd from "../components/ChessEnd";
-import ChessGames from "../components/ChessGames";
 import ChessMoves from "../components/ChessMoves";
 import { PieceShades } from "../components/ChessPiece";
 import ChessPlayer from "../components/ChessPlayer";
@@ -55,7 +53,7 @@ import {
 } from "../lib/chess";
 import { chooseMove, findBot, searchFor, thinkingTime } from "../lib/chessBots";
 import { engineInstalled, searchMove, stopEngine } from "../lib/chessEngine";
-import { deleteGame, listFinished, loadUnfinished, saveGame } from "../lib/chessGames";
+import { deleteGame, listDefeated, loadUnfinished, saveGame } from "../lib/chessGames";
 import { openingOf } from "../lib/chessOpenings";
 import type { Grade } from "../lib/chessGrades";
 import { findHint, gradesOf, review } from "../lib/chessReview";
@@ -69,7 +67,7 @@ import {
 } from "../lib/chessPersonalities";
 import { savedPreferences, savePreferences } from "../lib/chessPreferences";
 import { afterPremoves, premoveTargets, type Premove } from "../lib/chessPremoves";
-import { playSound, type ChessSound } from "../lib/chessSounds";
+import { playSound, soundOf, type ChessSound } from "../lib/chessSounds";
 import { showError } from "../lib/toast";
 
 /** A sound warns when this much is left. */
@@ -113,14 +111,15 @@ const GRADE_TEXT: Record<Grade, string> = {
   blunder: "A blunder",
 };
 
-type Tab = "game" | "new" | "games";
+type Tab = "game" | "new";
 
 export default function ChessPage() {
   // Undefined until it is known whether there is a game to continue.
   const [game, setGame] = useState<Game | null>();
   /** When the turn started, or null while the clocks are stopped. */
   const [since, setSince] = useState<number | null>(null);
-  const [finished, setFinished] = useState<Game[]>([]);
+  /** The bots that lost a game. */
+  const [defeated, setDefeated] = useState<string[]>([]);
   /** How many moves the board shows, or null for all. */
   const [viewed, setViewed] = useState<number | null>(null);
   const [bottom, setBottom] = useState<Color>("w");
@@ -130,6 +129,12 @@ export default function ChessPage() {
   const [preferences, setPreferences] = useState(savedPreferences);
   const [choosing, setChoosing] = useState(false);
   const [premoves, setPremoves] = useState<Premove[]>([]);
+  /** Whether the engine is downloaded, or null until that is known. */
+  const [installed, setInstalled] = useState<boolean | null>(null);
+  useEffect(() => {
+    // When this fails, starting a game says why.
+    engineInstalled().then(setInstalled, console.error);
+  }, []);
   /** What to do once the engine is downloaded, while asking to download it. */
   const [download, setDownload] = useState<(() => void) | null>(null);
   /** Why the bot can't move. */
@@ -176,9 +181,11 @@ export default function ChessPage() {
     if (preferences.sounds) playSound(name, preferences.volume);
   };
 
-  const loadFinished = useCallback(
+  const loadDefeated = useCallback(
     () =>
-      listFinished().then(setFinished, (reason) => showError(`Couldn't load your games: ${reason}`)),
+      listDefeated().then(setDefeated, (reason) =>
+        showError(`Couldn't load the bots you defeated: ${reason}`),
+      ),
     [],
   );
   useEffect(() => {
@@ -195,11 +202,11 @@ export default function ChessPage() {
         if (!left) setGame(null);
       },
     );
-    loadFinished();
+    loadDefeated();
     return () => {
       left = true;
     };
-  }, [loadFinished]);
+  }, [loadDefeated]);
 
   useEffect(() => savePreferences(preferences), [preferences]);
 
@@ -221,7 +228,7 @@ export default function ChessPage() {
     setSince(next.outcome || next.base === null || !next.moves.length ? null : start);
     setViewed(null);
     saveGame(next).then(() => {
-      if (next.outcome) loadFinished();
+      if (next.outcome) loadDefeated();
     }, fail);
   }
 
@@ -256,7 +263,7 @@ export default function ChessPage() {
     const clocks = timed ? [...game.clocks, ms[turn]] : [];
     const next = [...game.moves, san];
     const { outcome, positions: after } = replay(next);
-    const { move, check } = after[after.length - 1];
+    const { check } = after[after.length - 1];
     update({ ...game, moves: next, clocks, ms, outcome }, now, waiting);
     if (outcome) {
       setAsking("over");
@@ -268,10 +275,17 @@ export default function ChessPage() {
       if (moment) say(bot.id, moment, next.length);
     }
     // The last move is heard too, together with the end.
-    if (check) sound("check");
-    else if (promotion) sound("promote");
-    else if (move?.castle) sound("castle");
-    else sound(move?.capture ? "capture" : "move");
+    sound(soundOf(san));
+  }
+
+  /** Shows the board after some of the moves, with the sound of the move that led there. */
+  function view(to: number) {
+    const target = Math.min(count, Math.max(0, to));
+    if (!game || target === ply) return;
+    setViewed(target);
+    // One step back takes back the move that was shown.
+    const heard = target === ply - 1 ? ply : target;
+    sound(heard ? soundOf(game.moves[heard - 1]) : "move");
   }
 
   function playPremove() {
@@ -313,7 +327,9 @@ export default function ChessPage() {
   /** Runs it once the engine is there. Asks to download it first if it isn't. */
   async function withEngine(run: () => void) {
     try {
-      if (await engineInstalled()) run();
+      const ready = await engineInstalled();
+      setInstalled(ready);
+      if (ready) run();
       else setDownload(() => run);
     } catch (reason) {
       showError(`Couldn't start the chess engine: ${reason}`);
@@ -353,8 +369,8 @@ export default function ChessPage() {
     );
   }
 
-  function close(next: Tab) {
-    setTab(next);
+  function close() {
+    setTab("new");
     setGame(null);
     setSpeech(null);
     setPremoves([]);
@@ -365,21 +381,11 @@ export default function ChessPage() {
     setBottom("w");
   }
 
-  function show(chosen: Game) {
-    setGame(chosen);
-    setTab("game");
-    setSince(null);
-    setViewed(null);
-    setPremoves([]);
-    setSpeech(null);
-    setBottom(bottomFor(chosen.bot));
-  }
-
   /** A game without moves was never played, so it isn't kept. */
   function abort() {
     if (!game) return;
     deleteGame(game.id).catch(fail);
-    close("new");
+    close();
   }
 
   async function remove(removed: Game) {
@@ -389,11 +395,11 @@ export default function ChessPage() {
       showError(`Couldn't delete the game: ${reason}`);
       return;
     }
-    close("games");
-    loadFinished();
+    close();
+    loadDefeated();
     toast.success("Game deleted", {
       duration: UNDO_DURATION,
-      action: { label: "Undo", onClick: () => saveGame(removed).then(loadFinished, fail) },
+      action: { label: "Undo", onClick: () => saveGame(removed).then(loadDefeated, fail) },
     });
   }
 
@@ -434,7 +440,6 @@ export default function ChessPage() {
       const reviewed = { ...chosen, review: evaluations };
       await saveGame(reviewed);
       setGame((current) => (current?.id === id ? reviewed : current));
-      loadFinished();
     } catch (reason) {
       showError(`Couldn't review the game: ${reason}`);
     } finally {
@@ -452,9 +457,10 @@ export default function ChessPage() {
     play: typeof play;
     playPremove: () => void;
     premoves: Premove[];
-  }>({ game, since, turn, runOut, sound, play, playPremove, premoves });
+    view: (to: number) => void;
+  }>({ game, since, turn, runOut, sound, play, playPremove, premoves, view });
   useEffect(() => {
-    latest.current = { game, since, turn, runOut, sound, play, playPremove, premoves };
+    latest.current = { game, since, turn, runOut, sound, play, playPremove, premoves, view };
   });
 
   const premoveDue = playing && !paused && !!bot && bot.color !== turn && premoves.length > 0;
@@ -534,7 +540,7 @@ export default function ChessPage() {
       }
       if (document.querySelector('[role="dialog"]')) return;
       const to = { ArrowLeft: ply - 1, ArrowRight: ply + 1, ArrowUp: 0, ArrowDown: count }[event.key];
-      if (to !== undefined) setViewed(Math.min(count, Math.max(0, to)));
+      if (to !== undefined) latest.current.view(to);
       else if (event.key.toLowerCase() === "x") setBottom(other);
       else return;
       event.preventDefault();
@@ -646,9 +652,8 @@ export default function ChessPage() {
     </button>
   );
   const tabs = [
-    ...(game ? [{ value: "game" as const, label: "Game", Icon: ListOrdered }] : []),
+    { value: "game" as const, label: "Game", Icon: ListOrdered },
     { value: "new" as const, label: "New game", Icon: SquarePlus },
-    { value: "games" as const, label: "Games", Icon: Grid3x3 },
   ];
 
   return (
@@ -708,7 +713,7 @@ export default function ChessPage() {
                     game={game}
                     outcome={game.outcome}
                     onRematch={rematch}
-                    onNewGame={() => close("new")}
+                    onNewGame={close}
                     onReview={() => withEngine(() => reviewGame(game))}
                     onClose={() => setAsking(null)}
                   />
@@ -745,7 +750,7 @@ export default function ChessPage() {
         aria-label="Game"
         className="my-3 mr-3 flex w-72 shrink-0 flex-col overflow-hidden rounded-xl bg-surface max-[900px]:w-60"
       >
-        {!playing && (
+        {game?.outcome && (
           <div role="tablist" aria-label="Chess" className="flex bg-black/25">
             {tabs.map(({ value, label, Icon }) => (
               <button
@@ -756,7 +761,7 @@ export default function ChessPage() {
                 className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-xs font-semibold -outline-offset-2 ${
                   tab === value ? "bg-surface" : "text-muted hover:text-ink"
                 }`}
-                onClick={() => (value === "game" ? setTab(value) : close(value))}
+                onClick={() => (value === "game" ? setTab(value) : close())}
               >
                 <Icon size={20} strokeWidth={2.25} aria-hidden="true" />
                 {label}
@@ -814,7 +819,7 @@ export default function ChessPage() {
               spent={spent}
               grades={grades}
               ply={ply}
-              onShow={setViewed}
+              onShow={view}
             />
             {playing ? (
               <div className="grid grid-cols-4 gap-1 p-3">
@@ -871,7 +876,7 @@ export default function ChessPage() {
                 <button
                   type="button"
                   className={roomButtonClass}
-                  onClick={() => close("new")}
+                  onClick={close}
                 >
                   New game
                 </button>
@@ -884,11 +889,11 @@ export default function ChessPage() {
         )}
         {!game && (
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
-            {tab === "games" ? (
-              <ChessGames games={finished} onOpen={show} />
-            ) : (
-              <ChessSetup onStart={start} />
-            )}
+            <ChessSetup
+              needsDownload={installed === false}
+              defeated={defeated}
+              onStart={start}
+            />
           </div>
         )}
       </aside>
@@ -897,6 +902,7 @@ export default function ChessPage() {
         <EngineDialog
           onReady={() => {
             setDownload(null);
+            setInstalled(true);
             download();
           }}
           onClose={() => setDownload(null)}

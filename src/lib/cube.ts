@@ -51,20 +51,14 @@ const TURNS: Record<string, Turn> = {
   R: { axis: 0, layers: [1], clockwise: true },
   L: { axis: 0, layers: [-1], clockwise: false },
   M: { axis: 0, layers: [0], clockwise: false },
-  r: { axis: 0, layers: [0, 1], clockwise: true },
-  l: { axis: 0, layers: [-1, 0], clockwise: false },
   x: { axis: 0, layers: [-1, 0, 1], clockwise: true },
   U: { axis: 1, layers: [1], clockwise: true },
   D: { axis: 1, layers: [-1], clockwise: false },
   E: { axis: 1, layers: [0], clockwise: false },
-  u: { axis: 1, layers: [0, 1], clockwise: true },
-  d: { axis: 1, layers: [-1, 0], clockwise: false },
   y: { axis: 1, layers: [-1, 0, 1], clockwise: true },
   F: { axis: 2, layers: [1], clockwise: true },
   B: { axis: 2, layers: [-1], clockwise: false },
   S: { axis: 2, layers: [0], clockwise: true },
-  f: { axis: 2, layers: [0, 1], clockwise: true },
-  b: { axis: 2, layers: [-1, 0], clockwise: false },
   z: { axis: 2, layers: [-1, 0, 1], clockwise: true },
 };
 
@@ -80,17 +74,15 @@ function rotate([x, y, z]: Vector, axis: number): Vector {
 /** How many quarter turns clockwise, from 1 to 3. */
 const AMOUNT: Record<string, number> = { "": 1, "2": 2, "2'": 2, "'": 3 };
 
-export interface MoveInfo extends Turn {
-  base: string;
+interface MoveInfo extends Turn {
   amount: number;
 }
 
 export function readMove(move: string): MoveInfo {
-  const base = move[0];
-  const turn = TURNS[base];
+  const turn = TURNS[move[0]];
   const amount = AMOUNT[move.slice(1)];
   if (!turn || !amount) throw new Error(`Unknown move: ${move}`);
-  return { ...turn, base, amount };
+  return { ...turn, amount };
 }
 
 /** For each place, the place its sticker comes from. */
@@ -119,63 +111,7 @@ function tableOf(move: string) {
 export const applyMoves = (cube: Cube, moves: string[]) =>
   moves.reduce<Cube>((current, move) => tableOf(move).map((from) => current[from]), cube);
 
-/** Splits "(R U R' U') R2" into its moves. */
-export const parse = (algorithm: string) =>
-  algorithm.replace(/[()]/g, " ").split(/\s+/).filter(Boolean);
-
 const write = (base: string, amount: number) => base + ["", "", "2", "'"][amount];
-
-export const invertMove = (move: string) => {
-  const { base, amount } = readMove(move);
-  return write(base, 4 - amount);
-};
-export const invert = (moves: string[]) => moves.map(invertMove).reverse();
-
-/** Joins turns of the same layer that follow each other, such as U U2 to U'. */
-export function simplify(moves: string[]) {
-  const result: string[] = [];
-  for (const move of moves) {
-    const last = result[result.length - 1];
-    if (last?.[0] !== move[0]) {
-      result.push(move);
-      continue;
-    }
-    result.pop();
-    const amount = (readMove(last).amount + readMove(move).amount) % 4;
-    if (amount) result.push(write(move[0], amount));
-  }
-  return result;
-}
-
-const CENTERS = [4, 13, 22, 31, 40, 49];
-
-/** A solved cube for each of the 24 ways to hold it, by its centers. */
-const HELD = new Map<string, Cube>();
-for (const first of ["", "x", "x2", "x'", "z", "z'"]) {
-  for (const second of ["", "y", "y2", "y'"]) {
-    const cube = applyMoves(SOLVED, parse(`${first} ${second}`));
-    HELD.set(CENTERS.map((center) => cube[center]).join(), cube);
-  }
-}
-
-/** What the cube would look like solved, held the same way. */
-export const goalOf = (cube: Cube) =>
-  HELD.get(CENTERS.map((center) => cube[center]).join()) as Cube;
-
-/** The same cube as if it was held with yellow on top and green in front. */
-export function held(cube: Cube): Cube {
-  const goal = goalOf(cube);
-  return cube.map((sticker) => goal.indexOf(sticker));
-}
-
-export function isSolved(cube: Cube) {
-  const goal = goalOf(cube);
-  return cube.every((sticker, place) => sticker === goal[place]);
-}
-
-/** The place at a position that points somewhere. */
-export const placeAt = (position: Vector, normal: Vector) =>
-  STICKERS.findIndex((other) => same(other.position, position) && same(other.normal, normal));
 
 const SCRAMBLE_LENGTH = 20;
 

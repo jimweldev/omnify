@@ -2,8 +2,6 @@ import type { Evaluation } from "./chessReview";
 import type { Color, Game, Reason, Result } from "./chess";
 import { getDb, inOrder } from "./db";
 
-const SHOWN_GAMES = 100;
-
 interface Row {
   id: string;
   white: string;
@@ -61,15 +59,15 @@ export const loadUnfinished = () =>
     return rows.length ? fromRow(rows[0]) : null;
   });
 
-/** Games that are over, newest first. */
-export const listFinished = () =>
+/** The ids of the bots that lost a game. */
+export const listDefeated = () =>
   inOrder(async () => {
     const db = await getDb();
-    const rows = await db.select<Row[]>(
-      `SELECT * FROM chess_games WHERE result IS NOT NULL
-       ORDER BY created_at DESC LIMIT ${SHOWN_GAMES}`,
+    const rows = await db.select<{ bot: string }[]>(
+      `SELECT DISTINCT bot FROM chess_games
+       WHERE (bot_side = 'w' AND result = '0-1') OR (bot_side = 'b' AND result = '1-0')`,
     );
-    return rows.map(fromRow);
+    return rows.map(({ bot }) => bot);
   });
 
 export const saveGame = (game: Game) =>

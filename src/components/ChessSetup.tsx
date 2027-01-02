@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   Bot,
   ChevronDown,
+  Download,
   Infinity as NoClock,
   Rocket,
   Timer,
@@ -14,6 +15,7 @@ import { describeTime, other, type Color, type Game } from "../lib/chess";
 import { DEFAULT_BOT, findBot } from "../lib/chessBots";
 import ChessBots from "./ChessBots";
 import { playButtonClass, roomButtonClass } from "./chessButtons";
+import { DOWNLOAD_SIZE } from "./EngineDialog";
 import { submitWith, useAppForm, validationLogic } from "./form";
 
 const NAMES_KEY = "chess.names";
@@ -101,8 +103,16 @@ export function namesAgainst({ id, color }: NonNullable<Game["bot"]>) {
 const choiceClass =
   "relative rounded-md bg-(--button) px-1 py-2.5 text-center text-sm font-semibold hover:brightness-115 has-checked:outline-2 has-checked:outline-(--play-soft) has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink";
 
+interface Props {
+  /** The bots can't play until the chess engine is downloaded. */
+  needsDownload: boolean;
+  /** The ids of the bots that lost a game. */
+  defeated: string[];
+  onStart: (game: NewGame) => void;
+}
+
 /** Chooses the players and the clock. Remembers what was chosen last. */
-export default function ChessSetup({ onStart }: { onStart: (game: NewGame) => void }) {
+export default function ChessSetup({ needsDownload, defeated, onStart }: Props) {
   const [choosing, setChoosing] = useState(false);
   const [white = "White", black = "Black"] = (localStorage.getItem(NAMES_KEY) ?? "White\nBlack")
     .split("\n")
@@ -287,6 +297,8 @@ export default function ChessSetup({ onStart }: { onStart: (game: NewGame) => vo
               <form.AppField name="bot">
                 {(field) => (
                   <ChessBots
+                    asleep={needsDownload}
+                    defeated={defeated}
                     chosen={field.state.value}
                     onChoose={({ id }) => field.handleChange(id)}
                   />
@@ -303,9 +315,21 @@ export default function ChessSetup({ onStart }: { onStart: (game: NewGame) => vo
       </form.Subscribe>
       {/* Stays in view while the bots scroll. */}
       <div className="sticky -bottom-4 -mx-4 -mb-4 bg-surface p-4">
-        <button type="submit" className={`w-full ${playButtonClass}`}>
-          Start game
-        </button>
+        <form.Subscribe selector={({ values }) => needsDownload && values.opponent === "bot"}>
+          {(downloads) => (
+            <>
+              <button type="submit" className={`w-full ${playButtonClass}`}>
+                {downloads && <Download size={19} strokeWidth={2.5} aria-hidden="true" />}
+                {downloads ? "Download bots" : "Start game"}
+              </button>
+              {downloads && (
+                <p className="mt-2 text-center text-xs text-muted">
+                  {DOWNLOAD_SIZE}, downloaded only once
+                </p>
+              )}
+            </>
+          )}
+        </form.Subscribe>
       </div>
     </form>
   );

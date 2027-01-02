@@ -12,7 +12,7 @@ A productivity app for Windows: pomodoro, todos, daily tasks, notes, family and 
 
 ![Chess](design/screenshots/chess.png)
 
-![Rubik's Cube tutorial](design/screenshots/cube.png)
+![Rubik's Cube](design/screenshots/cube.png)
 
 ## Install
 
@@ -35,8 +35,8 @@ Updates inside Omnify are checked in another way: each one is signed with Omnify
 - **Action items** for what needs fixing: automatic requests that failed or were missed, and vault cookies that have expired or will within 3 days.
 - **Notes** with a rich text editor that saves as you type, with images, tables and checklists, plus folders and pinned notes. Notes are not encrypted.
 - **Family** tree with everyone's details and medical history, encrypted like the vault. Shows upcoming birthdays and prints a medical summary. Choose focus members to start with only their close relatives, and extend the tree from there.
-- **Chess** against 20 bots rated from 250 to 3200, each with its own style, openings and chat, or for two people on this PC, with clocks, premoves, hints, game review, sounds and a history of your games. Bots, hints and reviews use [Stockfish](https://github.com/official-stockfish/Stockfish) (GPL-3.0), a separate program that Omnify downloads from its official release (81 MB) the first time you need it. Bot ratings are estimates.
-- **Rubik's Cube** tutorial for the CFOP method, with a 3D cube to turn, lessons from the first cross to full OLL and PLL, all 119 cases to practice, and a solver that explains each step from any scramble.
+- **Chess** against 20 bots rated from 250 to 2500, each with its own style, openings and chat, or for two people on this PC, with clocks, premoves, hints, game review, sounds and a trophy for every bot you defeat. Bots, hints and reviews use [Stockfish](https://github.com/official-stockfish/Stockfish) (GPL-3.0), a separate program that Omnify downloads from its official release (81 MB) the first time you need it. Bot ratings are estimates.
+- **Rubik's Cube** with a 3D cube to turn, its parts, the notation of the moves, and a timer that gives you scrambles and keeps your times in sessions, with the averages of 5 and 12. The beginner's method explains seven steps with few algorithms, and plays them on the cube.
 - **Search** through notes, todos, daily tasks and family at once with Ctrl+K.
 - **Trash** that keeps deleted notes, todos, daily tasks and family members for 30 days.
 - **Vault** for logins, API keys, client IDs, website cookies and other secrets, encrypted with XChaCha20-Poly1305. There is no master password: the key is kept in Windows Credential Manager, so anyone using your signed-in Windows account can open the vault, and a backup can't be decrypted on another PC. To move the vault and family, export them to a file protected by a password (Argon2id) and import it there.

@@ -8,6 +8,14 @@ export type ChessSound =
   | "end"
   | "low";
 
+/** What a move sounds like, from its notation. */
+export function soundOf(san: string): ChessSound {
+  if (/[+#]$/.test(san)) return "check";
+  if (san.includes("=")) return "promote";
+  if (san.startsWith("O-O")) return "castle";
+  return san.includes("x") ? "capture" : "move";
+}
+
 /** A tone that fades away: its pitch in Hz, how loud it starts, and seconds until it is faint. */
 type Ring = [pitch: number, volume: number, fade: number];
 

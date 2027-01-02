@@ -18,7 +18,7 @@ import {
   type PieceSymbol,
 } from "./chess";
 import { openingOf } from "./chessOpenings";
-import { renderSound, type ChessSound } from "./chessSounds";
+import { renderSound, soundOf, type ChessSound } from "./chessSounds";
 
 const play = (text: string) => replay(text.split(" ").filter(Boolean));
 const last = (text: string) => {
@@ -132,6 +132,13 @@ test("makes sounds that are short, loud enough and not too loud", () => {
     expect(peak).toBeLessThan(0.81);
     expect(Math.abs(samples[samples.length - 1])).toBeLessThan(0.001);
   }
+});
+
+test("gives every kind of move its sound", () => {
+  const sounds = { e4: "move", Nxe5: "capture", "O-O-O": "castle", "b8=Q": "promote" };
+  for (const [san, sound] of Object.entries(sounds)) expect(soundOf(san)).toBe(sound);
+  // A check is more important than how it was given.
+  for (const san of ["Qxf7#", "O-O+", "bxa8=N+"]) expect(soundOf(san)).toBe("check");
 });
 
 test("translates moves for the engine", () => {

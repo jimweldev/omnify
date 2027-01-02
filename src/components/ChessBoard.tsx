@@ -68,7 +68,7 @@ interface Props {
 
 /**
  * Pieces move by dragging or by clicking twice. The right mouse button marks squares and draws
- * arrows.
+ * arrows, or lets go of the piece that is held or selected.
  */
 export default function ChessBoard({
   position,
@@ -153,17 +153,25 @@ export default function ChessBoard({
     return true;
   }
 
+  function letGo() {
+    setDrag(null);
+    setSelected(null);
+  }
+
   function press(event: PointerEvent<HTMLDivElement>) {
     if (promoting || (event.target as Element).closest("[data-overlay]")) return;
     const { x, y, square } = pointOf(event);
     if (!square) return;
     if (event.button === 2) {
+      if (selected) {
+        letGo();
+        return;
+      }
       if (premoves.length) {
         onCancelPremoves();
         return;
       }
       markFrom.current = square;
-      setDrag(null);
       event.currentTarget.setPointerCapture(event.pointerId);
       return;
     }
@@ -252,6 +260,11 @@ export default function ChessBoard({
       onPointerDown={press}
       onPointerMove={(event) => {
         if (!drag) return;
+        // While the left button is down, pressing the right one counts as moving.
+        if (event.buttons & 2) {
+          letGo();
+          return;
+        }
         const { x, y } = pointOf(event);
         setDrag({ ...drag, x, y });
       }}
